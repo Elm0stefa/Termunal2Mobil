@@ -19,3 +19,6 @@ Open the deployed URL in Chrome on Android, then:
 
 ## Report back
 Device + Android/Chrome version, which step numbers failed, what you saw (screenshot if possible), and whether the issue is repeatable.
+
+## Where to test
+Open https://terminal2mobil.pages.dev in Chrome on Android (production build from `main`).
