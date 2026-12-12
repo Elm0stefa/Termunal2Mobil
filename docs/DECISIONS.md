@@ -1,0 +1,8 @@
+# Decision log
+
+1. **D1 — Framework-free PWA.** HTML/CSS/vanilla ES modules, no build step or runtime deps. Keeps the project simple, fast, and deployable as static files.
+2. **D2 — Cloudflare Pages via Git integration, private repo.** Output dir `public`, no build command. Push to deploy.
+3. **D3 — No offline progression; clock pauses.** The fixed-step clock pauses when the page is hidden/closed and never catches up. Frame deltas are capped. Fair, simple, and exploit-free.
+4. **D4 — Versioned saves + manual export/import.** Save envelope `{format, schema, gameVersion, savedAt, state}` with step-wise migrations; newer schemas are rejected; corrupt data is preserved under `.corrupt`; imports keep a single `.backup`. Manual export/import protects against browser storage loss.
+5. **D5 — Network-first service worker.** Online users always get the latest deploy; the cache is only an offline fallback. Old caches are deleted on activate.
+6. **D6 — Core is DOM-free.** `js/core/*` takes injected storage/time/scheduler so it is unit-tested under `node --test`.
