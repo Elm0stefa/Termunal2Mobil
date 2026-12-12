@@ -12,4 +12,4 @@ npm run icons   # regenerate PNG icons
 Deploy: Cloudflare Pages, output directory `public`, no build command. See `CLAUDE.md`, `docs/DECISIONS.md`, `docs/TESTING.md`.
 
 ## Play
-Live build (deployed from `main` by Cloudflare Pages): https://terminal2mobil.aouraghmostefa90.workers.dev
+Live build (deployed from `main` by Cloudflare Workers): https://terminal2mobil.aouraghmostefa90.workers.dev
