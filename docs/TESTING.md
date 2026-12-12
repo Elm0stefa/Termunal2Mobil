@@ -21,4 +21,4 @@ Open the deployed URL in Chrome on Android, then:
 Device + Android/Chrome version, which step numbers failed, what you saw (screenshot if possible), and whether the issue is repeatable.
 
 ## Where to test
-Open the live URL listed in CLAUDE.md (Deployment) in Chrome on Android (production build from `main`).
+Open https://terminal2mobil.aouraghmostefa90.workers.dev in Chrome on Android (production build from `main`).

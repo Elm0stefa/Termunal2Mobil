@@ -35,7 +35,7 @@ An original mobile-first management/shop game with a dark minimalist cyberpunk U
 ## Deployment
 Cloudflare **Workers with static assets** (Workers Builds Git integration on the private repo; Cloudflare's GitHub app pulls it, no secrets in GitHub). `wrangler.toml`: name `terminal2mobil`, `[assets] directory = "./public"`, no Worker script. Build command empty, deploy command `npx wrangler deploy`. `public/_headers` is honoured by Workers static assets.
 - Production branch: `main` (permanent). Claude develops on its session branch, verifies (tests + screenshots + e2e), then merges into `main` (fast-forward preferred) and confirms the deploy. Other branches get preview builds only.
-- Live URL: `https://terminal2mobil.<account-subdomain>.workers.dev` (record the exact URL here once confirmed). Verify by fetching the live URL (host must be on the session environment allowlist) and/or the Cloudflare check run on the main commit.
+- Live URL: https://terminal2mobil.aouraghmostefa90.workers.dev (confirmed 2026-12-12). Verify by fetching it (host is on the session environment allowlist) and with the Cloudflare check on the main commit.
 - Validate config locally: `npx wrangler deploy --dry-run` (no auth needed).
 - On each release bump `GAME_VERSION` in `public/js/config.js` AND `VERSION` in `public/sw.js` together.
 
@@ -43,5 +43,5 @@ Cloudflare **Workers with static assets** (Workers Builds Git integration on the
 The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and a save is written immediately. Resume only when visible again; paused time is never caught up. There is NO offline progression. Frame deltas are capped (maxFrameMs).
 
 ## Milestones
-- M0 Foundation & playable shell: implemented and verified locally; awaiting user phone test
+- M0 Foundation & playable shell: deployed and verified live; awaiting user phone test
 - M1 Gameplay: not started — requires user approval

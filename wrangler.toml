@@ -5,3 +5,7 @@ compatibility_date = "2026-12-01"
 
 [assets]
 directory = "./public"
+
+# Serve on the account's workers.dev subdomain; keep per-version preview URLs.
+workers_dev = true
+preview_urls = true
