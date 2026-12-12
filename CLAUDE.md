@@ -33,8 +33,10 @@ An original mobile-first management/shop game with a dark minimalist cyberpunk U
 - `npm run icons` — regenerate PNG icons from SVGs
 
 ## Deployment
-Cloudflare Pages Git integration on a private repo (Cloudflare's GitHub app pulls the repo; no secrets in GitHub). Project name `terminal2mobil`, framework preset None, build command empty, output directory `public`. `wrangler.toml` records the same settings.
-- Production branch: `main` (permanent). Claude develops on its session branch, verifies (tests + screenshots + e2e), then merges into `main` (fast-forward preferred) and confirms the Cloudflare deploy succeeded. Pushes to non-production branches create Cloudflare preview deployments only. Live URL: https://terminal2mobil.pages.dev. Verify deploys via the Cloudflare check run / commit status on the main commit (`gh api repos/elm0stefa/termunal2mobil/commits/<sha>/check-runs`); this sandbox cannot reach pages.dev directly.
+Cloudflare **Workers with static assets** (Workers Builds Git integration on the private repo; Cloudflare's GitHub app pulls it, no secrets in GitHub). `wrangler.toml`: name `terminal2mobil`, `[assets] directory = "./public"`, no Worker script. Build command empty, deploy command `npx wrangler deploy`. `public/_headers` is honoured by Workers static assets.
+- Production branch: `main` (permanent). Claude develops on its session branch, verifies (tests + screenshots + e2e), then merges into `main` (fast-forward preferred) and confirms the deploy. Other branches get preview builds only.
+- Live URL: `https://terminal2mobil.<account-subdomain>.workers.dev` (record the exact URL here once confirmed). Verify by fetching the live URL (host must be on the session environment allowlist) and/or the Cloudflare check run on the main commit.
+- Validate config locally: `npx wrangler deploy --dry-run` (no auth needed).
 - On each release bump `GAME_VERSION` in `public/js/config.js` AND `VERSION` in `public/sw.js` together.
 
 ## Clock rule

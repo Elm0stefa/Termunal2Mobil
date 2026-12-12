@@ -9,3 +9,6 @@
 
 ## D7 — `main` is the permanent production branch
 Cloudflare Pages deploys production from `main`. Claude works on a session branch, verifies changes, then merges into `main` and confirms the deploy. The user does not manage GitHub manually.
+
+## D8 — Cloudflare Workers static assets instead of Pages
+Cloudflare's dashboard now steers new Git-connected projects to Workers. A static-assets-only Worker serves `public/` exactly like Pages (same `_headers`, free tier, auto-deploy on push to `main`). Config lives in `wrangler.toml` (`[assets] directory`). Supersedes the Pages specifics of D2.
