@@ -6,3 +6,6 @@
 4. **D4 — Versioned saves + manual export/import.** Save envelope `{format, schema, gameVersion, savedAt, state}` with step-wise migrations; newer schemas are rejected; corrupt data is preserved under `.corrupt`; imports keep a single `.backup`. Manual export/import protects against browser storage loss.
 5. **D5 — Network-first service worker.** Online users always get the latest deploy; the cache is only an offline fallback. Old caches are deleted on activate.
 6. **D6 — Core is DOM-free.** `js/core/*` takes injected storage/time/scheduler so it is unit-tested under `node --test`.
+
+## D7 — `main` is the permanent production branch
+Cloudflare Pages deploys production from `main`. Claude works on a session branch, verifies changes, then merges into `main` and confirms the deploy. The user does not manage GitHub manually.

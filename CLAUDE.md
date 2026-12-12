@@ -34,7 +34,7 @@ An original mobile-first management/shop game with a dark minimalist cyberpunk U
 
 ## Deployment
 Cloudflare Pages Git integration on a private repo (Cloudflare's GitHub app pulls the repo; no secrets in GitHub). Project name `terminal2mobil`, framework preset None, build command empty, output directory `public`. `wrangler.toml` records the same settings.
-- Production branch during development: `claude/keen-gauss-2xn8jw` (the only branch Claude pushes to). Every push redeploys automatically. Live URL: https://terminal2mobil.pages.dev (exact subdomain is assigned by Cloudflare; confirm after first deploy).
+- Production branch: `main` (permanent). Claude develops on its session branch, verifies (tests + screenshots + e2e), then merges into `main` (fast-forward preferred) and confirms the Cloudflare deploy succeeded. Pushes to non-production branches create Cloudflare preview deployments only. Live URL: https://terminal2mobil.pages.dev (exact subdomain is assigned by Cloudflare; confirm after first deploy).
 - On each release bump `GAME_VERSION` in `public/js/config.js` AND `VERSION` in `public/sw.js` together.
 
 ## Clock rule
