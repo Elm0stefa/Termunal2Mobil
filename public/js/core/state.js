@@ -13,7 +13,7 @@ export function createInitialState({ now = Date.now(), version = '0.4.0' } = {})
     scavenge: { active: null },
     customers: { nextArrivalMs: BALANCE.START_ARRIVAL_MS, offers: [], nextOfferId: 1 },
     upgrades: { shelf: 0, stash: 0 },
-    uplink: { active: null, lastId: null, connections: 0 },
+    uplink: { active: null, lastId: null, connections: 0, terminal: null, channel: null },
     world: { discovered: [] },
     player: { ...DEFAULT_PLAYER },
     codex: { items: {} },

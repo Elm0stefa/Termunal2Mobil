@@ -5,6 +5,7 @@
 import { accessById, spineById, ACCESS_POINTS } from '../data/spines.js';
 import { interiorById, nodeIn, toMacro } from '../data/interiors/index.js';
 import { SECTORS } from '../data/map.js';
+import { enforceRange } from './uplink.js';
 
 export const DEFAULT_PLAYER = Object.freeze({ area: 'macro', node: 'ms1_gw' });
 
@@ -50,7 +51,7 @@ export function enterSpine(state, { accessId }) {
   const interior = interiorById(chk.spine.interior);
   const gate = interior.gates.find((g) => g.access === accessId);
   state.player = { area: chk.spine.id, node: gate.id };
-  return { ok: true, spineId: chk.spine.id, node: gate.id, cost: travelCost(state) };
+  return { ok: true, spineId: chk.spine.id, node: gate.id, cost: travelCost(state), linkLost: enforceRange(state) };
 }
 
 export function exitSpine(state, { gateId } = {}) {
@@ -61,22 +62,23 @@ export function exitSpine(state, { gateId } = {}) {
   const gate = interior.gates.find((g) => g.id === gid);
   if (!gate) return { ok: false, error: 'Unknown gate.' };
   state.player = { area: 'macro', node: gate.access };
-  return { ok: true, node: gate.access, cost: travelCost(state) };
+  return { ok: true, node: gate.access, cost: travelCost(state), linkLost: enforceRange(state) };
 }
 
-// Move within the current area: macro -> another open access point; interior -> any gate/facility.
+// Move within the current area: macro -> another open access point; interior -> any gate/facility/terminal.
+// Every move re-checks terminal range: walking away from the linked Neural Terminal drops the Uplink.
 export function moveTo(state, { node }) {
   const p = state.player || { ...DEFAULT_PLAYER };
   if (p.area === 'macro') {
     const a = accessById(node);
     if (!a || a.status !== 'open') return { ok: false, error: 'Unknown or sealed access point.' };
     state.player = { area: 'macro', node };
-    return { ok: true, cost: travelCost(state) };
+    return { ok: true, cost: travelCost(state), linkLost: enforceRange(state) };
   }
   const interior = interiorById(spineById(p.area)?.interior);
   if (!interior || !nodeIn(interior, node)) return { ok: false, error: 'Unknown location.' };
   state.player = { area: p.area, node };
-  return { ok: true, cost: travelCost(state) };
+  return { ok: true, cost: travelCost(state), linkLost: enforceRange(state) };
 }
 
 export const openAccessPoints = () => ACCESS_POINTS.filter((a) => a.status === 'open');

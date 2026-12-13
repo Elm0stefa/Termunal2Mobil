@@ -732,6 +732,10 @@ try {
     });
     await dctx.close();
   }
+  // ---- MOD0005-A (map instrument & layout checks) ----
+  // ---- /MOD0005-A ----
+  // ---- MOD0005-B (physical uplink checks) ----
+  // ---- /MOD0005-B ----
 } finally {
   await browser.close();
   if (server) server.kill();

@@ -1,4 +1,4 @@
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const CACHE = `t2m-shell-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
@@ -6,6 +6,8 @@ const SHELL = [
   'js/config.js', 'js/main.js',
   'js/core/events.js', 'js/core/state.js', 'js/core/clock.js', 'js/core/save.js', 'js/core/lifecycle.js',
   'js/core/rng.js', 'js/core/log.js', 'js/core/inventory.js', 'js/core/shop.js', 'js/core/scavenge.js', 'js/core/customers.js', 'js/core/sim.js', 'js/core/migrations.js', 'js/core/uplink.js', 'js/core/movement.js',
+  'js/core/terminals.js',
+  'js/data/terminals.js',
   'js/data/items.js', 'js/data/customers.js', 'js/data/scavenge.js', 'js/data/balance.js', 'js/data/locations.js', 'js/data/map.js', 'js/data/spines.js', 'js/data/facilities.js', 'js/data/interiors/index.js', 'js/data/interiors/market_spine.js',
   'js/ui/dom.js', 'js/ui/router.js', 'js/ui/toast.js', 'js/ui/format.js', 'js/ui/live.js', 'js/ui/sheet.js', 'js/ui/stocksheet.js', 'js/ui/prefs.js',
   'js/ui/uplink/registry.js', 'js/ui/uplink/handshake.js', 'js/ui/destinations/scavenge.js', 'js/ui/destinations/shop.js',

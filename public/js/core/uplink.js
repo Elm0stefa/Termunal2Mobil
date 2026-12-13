@@ -2,6 +2,8 @@
 // Simulation systems run regardless of connection (no balance change); the connection gates interaction only.
 import { LOCATIONS, locationById } from '../data/locations.js';
 import { pushLog } from './log.js';
+import { terminalById, channelOf } from '../data/terminals.js';
+import { inRange, routeTo } from './terminals.js';
 
 export function isDiscovered(state, id) {
   const l = locationById(id);
@@ -22,23 +24,62 @@ export const listNetworks = (state) =>
 
 export const activeLocation = (state) => (state.uplink?.active ? locationById(state.uplink.active) : null);
 
-export function connect(state, { id }) {
-  const l = locationById(id);
-  const st = locationStatus(state, id);
-  if (st === 'unknown') return { ok: false, error: 'No such signal.' };
-  if (st === 'locked') return { ok: false, error: l.requires?.note || 'No uplink route.' };
-  if (st === 'connected') return { ok: true, already: true };
-  state.uplink.active = id;
-  state.uplink.lastId = id;
-  state.uplink.connections += 1;
-  pushLog(state, 'info', `Uplink established: ${l.code} ${l.name}`);
-  return { ok: true };
+// A link = (physical Neural Terminal, channel). state.uplink.active keeps the network location id
+// (null for a local facility channel) so M1.1 code paths keep working.
+// connect(state, { terminalId, channelId })  explicit terminal channel
+// connect(state, { id })                      network location; routed through an in-range terminal
+export function connect(state, { id, terminalId, channelId } = {}) {
+  let t, c;
+  if (terminalId) {
+    t = terminalById(terminalId);
+    if (!t) return { ok: false, error: 'Unknown terminal.' };
+    c = channelId ? channelOf(t, channelId) : t.channels[0];
+    if (!c) return { ok: false, error: 'No such channel.' };
+    if (!inRange(state, t.id)) return { ok: false, error: `${t.code} out of range.` };
+  } else {
+    const st = locationStatus(state, id);
+    if (st === 'unknown') return { ok: false, error: 'No such signal.' };
+    if (st === 'locked') return { ok: false, error: locationById(id).requires?.note || 'No uplink route.' };
+    const r = routeTo(state, id);
+    if (!r) return { ok: false, error: 'No Neural Terminal in range.' };
+    t = r.terminal; c = r.channel;
+  }
+  const u = state.uplink;
+  if (u.terminal === t.id && u.channel === c.id) return { ok: true, already: true };
+  if (c.location) {
+    const st = locationStatus(state, c.location);
+    if (st === 'unknown' || st === 'locked') return { ok: false, error: 'No uplink route.' };
+  }
+  u.terminal = t.id; u.channel = c.id; u.active = c.location || null;
+  if (c.location) u.lastId = c.location;
+  u.connections += 1;
+  pushLog(state, 'info', `Uplink established: ${t.code} ${t.name} > ${c.code} ${c.label}`);
+  return { ok: true, terminal: t.id, channel: c.id };
+}
+
+// Current link -> { terminal, channel, location } | null
+export function linkInfo(state) {
+  const u = state.uplink;
+  const t = u && terminalById(u.terminal);
+  const c = t && channelOf(t, u.channel);
+  return t && c ? { terminal: t, channel: c, location: c.location ? locationById(c.location) : null } : null;
 }
 
 export function disconnect(state) {
-  const l = activeLocation(state);
-  if (!l) return { ok: false, error: 'No active uplink.' };
-  state.uplink.active = null;
-  pushLog(state, 'info', `Uplink closed: ${l.code} ${l.name}`);
+  const u = state.uplink;
+  if (!u || (!u.active && !u.terminal)) return { ok: false, error: 'No active uplink.' };
+  const li = linkInfo(state);
+  u.active = null; u.terminal = null; u.channel = null;
+  pushLog(state, 'info', `Uplink closed${li ? `: ${li.terminal.code} ${li.channel.code}` : ''}`);
   return { ok: true };
+}
+
+// Drop the link when the player is no longer near its terminal (called after every movement).
+export function enforceRange(state) {
+  const u = state.uplink;
+  if (!u || (!u.terminal && !u.active)) return false;
+  if (u.terminal && inRange(state, u.terminal)) return false;
+  u.active = null; u.terminal = null; u.channel = null;
+  pushLog(state, 'info', 'Uplink lost: out of terminal range.');
+  return true;
 }

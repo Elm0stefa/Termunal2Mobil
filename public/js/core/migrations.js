@@ -39,4 +39,10 @@ export function v2ToV3(old) {
 export function v3ToV4(old) {
   return { ...old, player: old.player || { ...DEFAULT_PLAYER } };
 }
-export const migrations = { 1: v1ToV2, 2: v2ToV3, 3: v3ToV4 };
+// 4 -> 5: physical Uplink (Mod0005). A link now needs an in-range Neural Terminal, so any stored link is
+// closed; lastId/connections and everything else are kept.
+export function v4ToV5(old) {
+  const u = old.uplink || { active: null, lastId: null, connections: 0 };
+  return { ...old, uplink: { ...u, active: null, terminal: null, channel: null } };
+}
+export const migrations = { 1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5 };
