@@ -2,6 +2,7 @@ import { ARCHETYPES } from '../data/customers.js';
 import { ITEMS, itemById } from '../data/items.js';
 import { BALANCE } from '../data/balance.js';
 import { pushLog } from './log.js';
+import { record } from './datum.js';
 
 export function arrivalInterval(rep, rng) {
   const base = BALANCE.ARRIVAL_BASE_MS * (1.3 - rep / 125);
@@ -47,6 +48,7 @@ export function buyerVisit(state, arch, rng) {
   state.stats.itemsSold += 1;
   state.stats.customersServed += 1;
   shop.reputation = Math.min(BALANCE.REP_MAX, shop.reputation + 1);
+  record(state, { kind: 'shop.sale', subject: 'location:shop_network', data: { itemId: item.id, price } });
   pushLog(state, 'sale', `CLIENT ${arch.name} bought ${item.name} ¤${price}`);
   return { sold: true, slot: pick.slot, price };
 }

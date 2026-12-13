@@ -6,6 +6,7 @@ import { accessById, spineById, ACCESS_POINTS } from '../data/spines.js';
 import { interiorById, nodeIn, toMacro } from '../data/interiors/index.js';
 import { SECTORS } from '../data/map.js';
 import { enforceRange } from './uplink.js';
+import { record } from './datum.js';
 
 export const DEFAULT_PLAYER = Object.freeze({ area: 'macro', node: 'ms1_gw' });
 
@@ -51,6 +52,7 @@ export function enterSpine(state, { accessId }) {
   const interior = interiorById(chk.spine.interior);
   const gate = interior.gates.find((g) => g.access === accessId);
   state.player = { area: chk.spine.id, node: gate.id };
+  record(state, { kind: 'access.enter', subject: `access:${accessId}`, data: { spine: chk.spine.id } });
   return { ok: true, spineId: chk.spine.id, node: gate.id, cost: travelCost(state), linkLost: enforceRange(state) };
 }
 
@@ -61,6 +63,7 @@ export function exitSpine(state, { gateId } = {}) {
   const gid = gateId || (interior.gates.find((g) => g.id === p.node) || interior.gates[0]).id;
   const gate = interior.gates.find((g) => g.id === gid);
   if (!gate) return { ok: false, error: 'Unknown gate.' };
+  record(state, { kind: 'access.exit', subject: `access:${gate.access}`, data: { spine: p.area } });
   state.player = { area: 'macro', node: gate.access };
   return { ok: true, node: gate.access, cost: travelCost(state), linkLost: enforceRange(state) };
 }

@@ -1,0 +1,124 @@
+{
+  "format": "t2m-save",
+  "schema": 5,
+  "gameVersion": "0.5.0",
+  "savedAt": "2026-12-13T16:58:46.406Z",
+  "state": {
+    "meta": {
+      "createdAt": "2026-12-13T16:58:44.860Z",
+      "version": "0.5.0"
+    },
+    "time": {
+      "ticks": 615,
+      "playTimeMs": 61500
+    },
+    "economy": {
+      "credits": 500,
+      "lifetimeEarned": 0,
+      "lifetimeSpent": 0
+    },
+    "inventory": {
+      "capacity": 20,
+      "stacks": [
+        {
+          "itemId": "rebar_hook",
+          "qty": 1
+        }
+      ]
+    },
+    "shop": {
+      "reputation": 5,
+      "shelves": [
+        {
+          "itemId": "rebar_hook",
+          "qty": 2,
+          "price": 10
+        },
+        null,
+        null
+      ]
+    },
+    "scavenge": {
+      "active": null
+    },
+    "customers": {
+      "nextArrivalMs": 15601.596698921174,
+      "offers": [],
+      "nextOfferId": 2
+    },
+    "upgrades": {
+      "shelf": 0,
+      "stash": 0
+    },
+    "uplink": {
+      "active": "shop_network",
+      "lastId": "shop_network",
+      "connections": 1,
+      "terminal": "nt_kestrel",
+      "channel": "sn"
+    },
+    "world": {
+      "discovered": []
+    },
+    "player": {
+      "area": "market_spine",
+      "node": "nt_kestrel"
+    },
+    "codex": {
+      "items": {}
+    },
+    "stats": {
+      "itemsSold": 0,
+      "customersServed": 0,
+      "customersLost": 5,
+      "itemsScavenged": 0,
+      "runsCompleted": 0,
+      "offersAccepted": 0
+    },
+    "rng": {
+      "s": 2892701684
+    },
+    "log": [
+      {
+        "t": 1500,
+        "type": "info",
+        "text": "Uplink established: NT-0417 Kestrel > SN-01 Shop Network"
+      },
+      {
+        "t": 4000,
+        "type": "lost",
+        "text": "CLIENT Bargain Hunter dropped — prices too high"
+      },
+      {
+        "t": 14700,
+        "type": "offer",
+        "text": "INCOMING OFFER: Neon Tube Fragment ¤3"
+      },
+      {
+        "t": 29600,
+        "type": "lost",
+        "text": "CLIENT Bargain Hunter dropped — prices too high"
+      },
+      {
+        "t": 39100,
+        "type": "lost",
+        "text": "CLIENT Bargain Hunter dropped — prices too high"
+      },
+      {
+        "t": 39700,
+        "type": "info",
+        "text": "Offer withdrawn: Neon Tube Fragment"
+      },
+      {
+        "t": 49500,
+        "type": "lost",
+        "text": "CLIENT Bargain Hunter dropped — prices too high"
+      },
+      {
+        "t": 61000,
+        "type": "lost",
+        "text": "CLIENT Data Broker dropped — prices too high"
+      }
+    ]
+  }
+}

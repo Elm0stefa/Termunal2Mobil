@@ -149,25 +149,25 @@ test('migration 4 -> 5: v4ToV5 closes the link, keeps counters', () => {
   assert.deepEqual(v4ToV5({}).uplink, { active: null, lastId: null, connections: 0, terminal: null, channel: null });
 });
 
-test('v4 fixture (real 0.4.0 save) loads, keeps progress, closes the link, backs up pre-v5', () => {
+test('v4 fixture (real 0.4.0 save) loads, keeps progress, closes the link, backs up pre-v6', () => {
   const raw = fixture('save-v4-mod4.json');
   const old = JSON.parse(raw);
   assert.equal(old.schema, 4); assert.equal(old.gameVersion, '0.4.0');
   assert.equal(old.state.uplink.active, 'shop_network', 'fixture had a live link');
   const st = memoryStorage({ 't2m.save': raw });
-  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 5, gameVersion: '0.5.0', migrations });
+  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
   const s = m.load();
   assert.ok(s);
   for (const k of ['economy', 'inventory', 'shop', 'stats', 'codex', 'time', 'player', 'world', 'upgrades', 'rng']) assert.deepEqual(s[k], old.state[k], `${k} preserved`);
   assert.deepEqual(s.uplink, { ...old.state.uplink, active: null, terminal: null, channel: null });
   assert.equal(s.uplink.connections, old.state.uplink.connections);
   assert.equal(linkInfo(s), null);
-  assert.equal(st.getItem('t2m.save.pre-v5'), raw);
+  assert.equal(st.getItem('t2m.save.pre-v6'), raw);
   // player stood in the Kestrel room: connect works again immediately
   assert.equal(connect(s, { id: 'shop_network' }).ok, true);
   m.save(s);
   assert.equal(m.load().uplink.terminal, 'nt_kestrel');
-  assert.equal(st.getItem('t2m.save.pre-v5'), raw, 'backup kept');
+  assert.equal(st.getItem('t2m.save.pre-v6'), raw, 'backup kept');
   for (let i = 0; i < 200; i++) simulate(s, 100);
   assert.ok(s.time.ticks > old.state.time.ticks);
 });

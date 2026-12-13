@@ -6,6 +6,7 @@ import { createRng } from './core/rng.js';
 import { simulate } from './core/sim.js';
 import { migrations } from './core/migrations.js';
 import { createSaveManager } from './core/save.js';
+import { ensureDatum } from './core/datum.js';
 import { wireLifecycle } from './core/lifecycle.js';
 import { h } from './ui/dom.js';
 import { createRouter } from './ui/router.js';
@@ -31,6 +32,7 @@ const events = createEvents();
 const saves = createSaveManager({ storage: window.localStorage, key: SAVE_KEY, schema: SAVE_SCHEMA, gameVersion: GAME_VERSION, migrations });
 
 const loaded = saves.load();
+if (loaded) ensureDatum(loaded);
 const store = createStore(loaded || createInitialState({ version: GAME_VERSION }));
 if (!loaded) saves.save(store.get());
 

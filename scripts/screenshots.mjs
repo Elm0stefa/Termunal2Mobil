@@ -115,7 +115,7 @@ try {
     });
     check((await m.textContent('#hud-clock')).trim() === 'HALT', 'status bar shows HALT when hidden');
     const saved = await m.evaluate(() => localStorage.getItem('t2m.save'));
-    check(!!saved && JSON.parse(saved).format === 't2m-save' && JSON.parse(saved).schema === 5, 'schema-5 save exists in localStorage after hide');
+    check(!!saved && JSON.parse(saved).format === 't2m-save' && JSON.parse(saved).schema === 6, 'schema-6 save exists in localStorage after hide');
     const p1 = await m.evaluate(() => window.__t2m.store.get().time.playTimeMs);
     await m.waitForTimeout(500);
     check(p1 === (await m.evaluate(() => window.__t2m.store.get().time.playTimeMs)), 'play time frozen while hidden');
@@ -414,7 +414,7 @@ try {
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /export save/i }).tap()]);
     const dlPath = await dl.path();
     const exported = JSON.parse(await readFile(dlPath, 'utf8'));
-    check(exported.schema === 5 && !!exported.state.codex && !!exported.state.uplink && !!exported.state.player, 'exported save is schema 5 with codex + uplink + player');
+    check(exported.schema === 6 && !!exported.state.codex && !!exported.state.uplink && !!exported.state.player, 'exported save is schema 6 with codex + uplink + player');
     const sold = (await st(p)).stats.itemsSold;
     await p.getByRole('button', { name: /reset save/i }).tap();
     await p.getByRole('button', { name: /confirm reset/i }).tap();
@@ -442,13 +442,13 @@ try {
     check(s.economy.credits === v2.economy.credits || s.economy.credits >= 0, 'v2 fixture loads');
     check(!!s.codex && !!s.uplink && !!s.world && Object.keys(s.codex.items).length > 0, 'v2 fixture migrated through to the current schema (codex seeded)');
     check(s.shop.shelves.length === v2.shop.shelves.length && s.upgrades.shelf === v2.upgrades.shelf, 'v2 listings and upgrades preserved');
-    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v5'))) === raw, 'raw pre-migration save kept under .pre-v5');
+    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v6'))) === raw, 'raw pre-migration save kept under .pre-v6');
     check(s.player && s.player.area === 'macro' && s.player.node === 'ms1_gw', 'v2 fixture gets the default player location');
     await c.close();
   }
 
 
-  // ---- 0.3.0 save (real v3 export) migrates to schema 5 ----
+  // ---- 0.3.0 save (real v3 export) migrates to schema 6 ----
   await nonFatal('v3 fixture migration', async () => {
     const c = await browser.newContext(LAND);
     const p = await c.newPage();
@@ -461,7 +461,7 @@ try {
     const s = await st(p);
     check(s.player.area === 'macro' && s.player.node === 'ms1_gw', 'v3 fixture: default player location added');
     check(JSON.stringify(s.shop.shelves) === JSON.stringify(v3.shop.shelves) && s.upgrades.shelf === v3.upgrades.shelf && s.uplink.connections === v3.uplink.connections, 'v3 fixture: listings, upgrades and uplink preserved');
-    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v5'))) === raw, 'v3 fixture: raw save kept under .pre-v5');
+    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v6'))) === raw, 'v3 fixture: raw save kept under .pre-v6');
     await c.close();
   });
 

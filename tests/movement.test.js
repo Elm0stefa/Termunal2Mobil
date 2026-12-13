@@ -112,9 +112,9 @@ test('playerLocation falls back to the default for a damaged player record', () 
 });
 
 test('movement does not touch economy, inventory or the rng', () => {
-  const s = fresh(); const before = JSON.stringify({ ...s, player: null });
+  const s = fresh(); const before = JSON.stringify({ ...s, player: null, datum: null });
   enterSpine(s, { accessId: 'ms1_gw' }); moveTo(s, { node: 'sc_01' }); exitSpine(s, { gateId: 'g_s' });
-  assert.equal(JSON.stringify({ ...s, player: null }), before);
+  assert.equal(JSON.stringify({ ...s, player: null, datum: null }), before);
   assert.equal(openAccessPoints().length, 4);
 });
 
@@ -217,27 +217,27 @@ test('v3ToV4 adds the default player and leaves everything else alone', () => {
   assert.deepEqual(v3ToV4({ ...before, player: { area: 'macro', node: 'ms1_ge' } }).player, { area: 'macro', node: 'ms1_ge' }, 'existing player kept');
 });
 
-test('v3 fixture (real 0.3.0 export) loads via the save manager, keeps progress, backs up pre-v5, then moves', () => {
+test('v3 fixture (real 0.3.0 export) loads via the save manager, keeps progress, backs up pre-v6, then moves', () => {
   const raw = fixture('save-v3-m11.json');
   const old = JSON.parse(raw).state;
   assert.ok(old.uplink.connections >= 1 && old.shop.shelves.some(Boolean) && old.upgrades.shelf === 1, 'fixture has real progress');
   const st = memoryStorage({ 't2m.save': raw });
-  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 5, gameVersion: '0.5.0', migrations });
+  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
   const s = m.load();
   assert.ok(s);
   assert.deepEqual(s.player, { area: 'macro', node: 'ms1_gw' });
   assert.deepEqual(s.shop, old.shop); assert.deepEqual(s.uplink, { ...old.uplink, active: null, terminal: null, channel: null }); assert.deepEqual(s.codex, old.codex);
-  assert.equal(st.getItem('t2m.save.pre-v5'), raw);
+  assert.equal(st.getItem('t2m.save.pre-v6'), raw);
   assert.equal(enterSpine(s, { accessId: 'ms1_gw' }).ok, true);
   m.save(s);
   assert.deepEqual(m.load().player, { area: 'market_spine', node: 'g_w' });
-  assert.equal(st.getItem('t2m.save.pre-v5'), raw, 'backup kept');
+  assert.equal(st.getItem('t2m.save.pre-v6'), raw, 'backup kept');
 });
 
-test('v1 and v2 fixtures chain all the way to schema 5', () => {
+test('v1 and v2 fixtures chain all the way to schema 6', () => {
   for (const f of ['save-v1-m0.json', 'save-v2-m1.json']) {
     const st = memoryStorage({ 't2m.save': fixture(f) });
-    const s = createSaveManager({ storage: st, key: 't2m.save', schema: 5, gameVersion: '0.5.0', migrations }).load();
+    const s = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations }).load();
     assert.ok(s, f);
     assert.deepEqual(s.player, { area: 'macro', node: 'ms1_gw' }, f);
     assert.ok(s.codex && s.uplink && s.world, f);
@@ -247,7 +247,7 @@ test('v1 and v2 fixtures chain all the way to schema 5', () => {
 });
 
 test('a v4 save with a player inside a Spine round-trips', () => {
-  const m = createSaveManager({ storage: memoryStorage(), key: 't2m.save', schema: 5, gameVersion: '0.5.0', migrations });
+  const m = createSaveManager({ storage: memoryStorage(), key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
   const s = fresh(); enterSpine(s, { accessId: 'ms1_gs' }); moveTo(s, { node: 'st_01' });
   m.save(s);
   assert.deepEqual(m.load(), s);

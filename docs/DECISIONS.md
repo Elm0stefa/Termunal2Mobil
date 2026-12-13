@@ -70,3 +70,12 @@ The interface that RADIO shows after linking is chosen by `channel.iface` throug
 
 ## D27 — Map instrument: screen-space labels with declutter, compact chrome
 Labels stay in the untransformed overlay at a fixed screen size at every zoom (0.25x-8x). A pure greedy `declutter()` (`ui/map/declutter.js`) places labels in priority order and hides the ones that collide. It runs only when the view or selection changes. The order is: fixed obstacles (HUD) first, then YOU > selected > access > locations > sector names (code fallback) > corridor codes (only from 2.5x home, or when selected) > rulers. The interior also treats glyphs as obstacles. Chrome on landscape phones: the PWA runs fullscreen (no Android status bar), with a 28px status bar, a 56px icon rail, and 30px map controls with 44px hit areas. Selections on the macro map use a single bottom strip with one symbol action (no ✕ or CANCEL; tapping empty map dismisses it). This supersedes the 40px bar and big card in D23.
+
+## D28 — DATUM: append-only ledger with CRDT-style summaries
+DATUM (`core/datum.js`, catalogue in `data/datum.js`) records what gameplay actually does: uplink link/cut, access enter/exit, scavenge dispatch/return, shop sale/purchase, and infrastructure modifications (the shelf and stash upgrades). It has no UI and adds no rewards or lore.
+- Events are immutable `{id:'<origin>:<seq>', lc, origin, seq, t, kind, actor, subject:'<kind>:<id>', data}`. A Lamport clock gives a total order `(lc, origin, seq)` across replicas.
+- The ledger is capped at 500 events (oldest pruned). Machine histories and contribution records are per-origin counters (G-Counter) with first/last stamps, so they stay exact after pruning.
+- Infrastructure modifications are recorded as `infra.modify` events plus a last-writer-wins register `infra[subject][field] = {value, lc, origin}`.
+- `mergeDatum` (union of events by id, per-origin max, LWW) is idempotent, commutative and associative, which is the basis for future multiplayer and shared-world sync. Transport and identity issuance are not built.
+- The actor id is derived deterministically from `meta.createdAt` (no rng use). `record` never throws, and every hook is a no-op on a missing or damaged datum. Gameplay output is identical with or without DATUM (balance sim diff is empty).
+- Schema 6; migration 5->6 adds `datum` with a single `datum.genesis` event. `ensureDatum` repairs the shape on load.

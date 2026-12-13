@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, createStore } from '../public/js/core/state.js';
 
-test('initial state shape (schema 5)', () => {
+test('initial state shape (schema 6)', () => {
   const s = createInitialState({ now: 0, version: '9.9.9' });
-  assert.deepEqual(Object.keys(s).sort(), ['codex', 'customers', 'economy', 'inventory', 'log', 'meta', 'player', 'rng', 'scavenge', 'shop', 'stats', 'time', 'upgrades', 'uplink', 'world']);
+  assert.deepEqual(Object.keys(s).sort(), ['codex', 'customers', 'datum', 'economy', 'inventory', 'log', 'meta', 'player', 'rng', 'scavenge', 'shop', 'stats', 'time', 'upgrades', 'uplink', 'world']);
   assert.equal(s.economy.credits, 500);
   assert.deepEqual(s.inventory, { capacity: 20, stacks: [] });
   assert.equal(s.shop.shelves.length, 3);

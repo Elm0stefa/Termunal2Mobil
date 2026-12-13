@@ -2,9 +2,10 @@
 import { createEvents } from './events.js';
 import { BALANCE } from '../data/balance.js';
 import { DEFAULT_PLAYER } from './movement.js';
+import { createDatum, deriveActorId, record } from './datum.js';
 
-export function createInitialState({ now = Date.now(), version = '0.5.0' } = {}) {
-  return {
+export function createInitialState({ now = Date.now(), version = '0.6.0' } = {}) {
+  const state = {
     meta: { createdAt: new Date(now).toISOString(), version },
     time: { ticks: 0, playTimeMs: 0 },
     economy: { credits: BALANCE.START_CREDITS, lifetimeEarned: 0, lifetimeSpent: 0 },
@@ -21,6 +22,9 @@ export function createInitialState({ now = Date.now(), version = '0.5.0' } = {})
     rng: { s: (now >>> 0) || 1 },
     log: [],
   };
+  state.datum = createDatum({ actor: deriveActorId(state) });
+  record(state, { kind: 'datum.genesis', subject: `actor:${state.datum.actor}` });
+  return state;
 }
 
 export function createStore(initial, events = createEvents()) {

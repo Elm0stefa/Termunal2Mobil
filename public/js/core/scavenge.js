@@ -2,6 +2,7 @@ import { runById } from '../data/scavenge.js';
 import { itemsByRarity } from '../data/items.js';
 import { free, addItem } from './inventory.js';
 import { pushLog } from './log.js';
+import { record } from './datum.js';
 
 export function startRun(state, { runId }) {
   const run = runById(runId);
@@ -12,6 +13,7 @@ export function startRun(state, { runId }) {
   state.economy.credits -= run.fee;
   state.economy.lifetimeSpent += run.fee;
   state.scavenge.active = { runId, elapsedMs: 0, durationMs: run.durationMs };
+  record(state, { kind: 'scavenge.dispatch', subject: 'location:scavenge_zone', data: { run: runId, via: (state.uplink && state.uplink.terminal) || null } });
   return { ok: true };
 }
 
@@ -33,6 +35,7 @@ export function stepScavenge(state, dtMs, { rng, fx = [] }) {
     if (addItem(state, item.id, 1) === 1) { got++; names.push(item.name); } else lost++;
   }
   state.stats.itemsScavenged += got;
+  record(state, { kind: 'scavenge.return', subject: 'location:scavenge_zone', data: { run: a.runId, items: got } });
   let text = `${run.name} done: +${got} item${got === 1 ? '' : 's'}${names.length ? ' (' + names.join(', ') + ')' : ''}`;
   if (lost) text += `, ${lost} left behind (stash full)`;
   pushLog(state, 'scavenge', text);

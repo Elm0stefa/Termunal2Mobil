@@ -4,6 +4,7 @@ import { LOCATIONS, locationById } from '../data/locations.js';
 import { pushLog } from './log.js';
 import { terminalById, channelOf } from '../data/terminals.js';
 import { inRange, routeTo } from './terminals.js';
+import { record } from './datum.js';
 
 export function isDiscovered(state, id) {
   const l = locationById(id);
@@ -54,6 +55,7 @@ export function connect(state, { id, terminalId, channelId } = {}) {
   if (c.location) u.lastId = c.location;
   u.connections += 1;
   pushLog(state, 'info', `Uplink established: ${t.code} ${t.name} > ${c.code} ${c.label}`);
+  record(state, { kind: 'uplink.link', subject: `terminal:${t.id}`, data: { channel: c.id, location: c.location || null } });
   return { ok: true, terminal: t.id, channel: c.id };
 }
 
@@ -69,6 +71,7 @@ export function disconnect(state) {
   const u = state.uplink;
   if (!u || (!u.active && !u.terminal)) return { ok: false, error: 'No active uplink.' };
   const li = linkInfo(state);
+  if (u.terminal) record(state, { kind: 'uplink.cut', subject: `terminal:${u.terminal}`, data: { channel: u.channel, cause: 'manual' } });
   u.active = null; u.terminal = null; u.channel = null;
   pushLog(state, 'info', `Uplink closed${li ? `: ${li.terminal.code} ${li.channel.code}` : ''}`);
   return { ok: true };
@@ -79,6 +82,7 @@ export function enforceRange(state) {
   const u = state.uplink;
   if (!u || (!u.terminal && !u.active)) return false;
   if (u.terminal && inRange(state, u.terminal)) return false;
+  if (u.terminal) record(state, { kind: 'uplink.cut', subject: `terminal:${u.terminal}`, data: { channel: u.channel, cause: 'range' }, contributes: false });
   u.active = null; u.terminal = null; u.channel = null;
   pushLog(state, 'info', 'Uplink lost: out of terminal range.');
   return true;

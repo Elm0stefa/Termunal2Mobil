@@ -1,5 +1,6 @@
 import { BALANCE } from '../data/balance.js';
 import { DEFAULT_PLAYER } from './movement.js';
+import { ensureDatum, record } from './datum.js';
 
 // Pure state migrations, { fromSchema: state => nextState }.
 export function v1ToV2(old) {
@@ -45,4 +46,13 @@ export function v4ToV5(old) {
   const u = old.uplink || { active: null, lastId: null, connections: 0 };
   return { ...old, uplink: { ...u, active: null, terminal: null, channel: null } };
 }
-export const migrations = { 1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5 };
+// 5 -> 6: DATUM foundation (Mod0006). Adds the record plus a genesis event; everything else untouched.
+export function v5ToV6(old) {
+  const s = { ...old };
+  if (!s.datum) {
+    ensureDatum(s);
+    record(s, { kind: 'datum.genesis', subject: `actor:${s.datum.actor}` });
+  } else ensureDatum(s);
+  return s;
+}
+export const migrations = { 1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5, 5: v5ToV6 };

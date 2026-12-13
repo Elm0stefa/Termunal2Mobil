@@ -2,6 +2,7 @@ import { itemById } from '../data/items.js';
 import { BALANCE } from '../data/balance.js';
 import { qtyOf, removeItem, addItem, free } from './inventory.js';
 import { pushLog } from './log.js';
+import { record, recordModification } from './datum.js';
 
 const validPrice = (p) => Number.isInteger(p) && p >= 1 && p <= BALANCE.PRICE_MAX;
 const slotOk = (state, slot) => Number.isInteger(slot) && slot >= 0 && slot < state.shop.shelves.length;
@@ -50,8 +51,10 @@ export function buyUpgrade(state, { kind }) {
   state.economy.credits -= info.cost;
   state.economy.lifetimeSpent += info.cost;
   state.upgrades[kind] += 1;
+  const before = kind === 'shelf' ? state.shop.shelves.length : state.inventory.capacity;
   if (kind === 'shelf') { state.shop.shelves.push(null); pushLog(state, 'upgrade', `New shelf slot built (${state.shop.shelves.length} total)`); }
   else { state.inventory.capacity += BALANCE.STASH_UPGRADE.add; pushLog(state, 'upgrade', `Stash expanded to ${state.inventory.capacity}`); }
+  recordModification(state, { subject: kind === 'shelf' ? 'facility:sh_01' : 'facility:st_01', field: kind === 'shelf' ? 'slots' : 'capacity', from: before, to: kind === 'shelf' ? state.shop.shelves.length : state.inventory.capacity, cause: 'upgrade' });
   return { ok: true };
 }
 
@@ -67,6 +70,7 @@ export function acceptOffer(state, { id }) {
   addItem(state, o.itemId, o.qty);
   state.customers.offers.splice(i, 1);
   state.stats.offersAccepted += 1;
+  record(state, { kind: 'shop.purchase', subject: 'location:shop_network', data: { itemId: o.itemId, qty: o.qty, price: o.price } });
   pushLog(state, 'offer', `Bought ${o.qty}x ${item.name} for ¤${o.price}`);
   return { ok: true };
 }
