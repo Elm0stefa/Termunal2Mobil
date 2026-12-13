@@ -55,5 +55,5 @@ The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and 
 ## Milestones
 - M0 Foundation & playable shell: approved by user after real-device test (2026-12-12)
 - M1 The Shop Comes Alive: complete (v0.2.0)
-- M1.1 Terminal & Uplink: implemented on dev branch, pending user review (v0.3.0)
+- M1.1 Terminal & Uplink: approved by user 2026-12-13, merged to main (v0.3.0)
 - M2: not started — requires user approval
