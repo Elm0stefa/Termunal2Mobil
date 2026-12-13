@@ -52,6 +52,6 @@ Cloudflare **Workers with static assets** (Workers Builds Git integration on the
 The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and a save is written immediately. Resume only when visible again; paused time is never caught up. There is NO offline progression. Frame deltas are capped (maxFrameMs).
 
 ## Milestones
-- M0 Foundation & playable shell: deployed and verified live; awaiting user phone test
+- M0 Foundation & playable shell: approved by user after real-device test (2026-12-12)
 - M1 The Shop Comes Alive: deployed and verified live (v0.2.0); awaiting user phone test
 - M2: not started — requires user approval
