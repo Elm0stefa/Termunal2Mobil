@@ -46,6 +46,7 @@ An original mobile-first management/shop game inside a megastructure, played thr
 
 ## Deployment
 Cloudflare **Workers with static assets** (Workers Builds Git integration on the private repo; Cloudflare's GitHub app pulls it, no secrets in GitHub). `wrangler.toml`: name `terminal2mobil`, `[assets] directory = "./public"`, no Worker script. Build command empty, deploy command `npx wrangler deploy`. `public/_headers` is honoured by Workers static assets.
+- Standing approval (user, 2026-12-13): always merge implemented mods into `main` once fully verified (tests + shots + upgrade check). Starting a new milestone still requires user approval.
 - Production branch: `main` (permanent). Claude develops on its session branch, verifies (tests + screenshots + e2e), then merges into `main` (fast-forward preferred) and confirms the deploy. Other branches get preview builds only.
 - Live URL: https://terminal2mobil.aouraghmostefa90.workers.dev (confirmed 2026-12-12). Verify by fetching it (host is on the session environment allowlist) and with the Cloudflare check on the main commit.
 - Validate config locally: `npx wrangler deploy --dry-run` (no auth needed).
@@ -58,5 +59,5 @@ The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and 
 - M0 Foundation & playable shell: approved by user after real-device test (2026-12-12)
 - M1 The Shop Comes Alive: complete (v0.2.0)
 - M1.1 Terminal & Uplink: approved by user 2026-12-13, merged to main (v0.3.0)
-- Mod0004 Spine Access & Interiors: implemented + verified on claude/mod0004-spine-access, pending user review (v0.4.0); see ModReport0004.md
+- Mod0004 Spine Access & Interiors: approved by user 2026-12-13, merged to main (v0.4.0); see ModReport0004.md
 - M2: not started — requires user approval
