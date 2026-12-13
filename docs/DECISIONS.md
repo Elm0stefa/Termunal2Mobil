@@ -42,3 +42,19 @@ Scanlines/vignette/glow are a CSS overlay toggled by `crt-off` on `<html>`, stor
 
 ## D18 — Recovery copies are never overwritten
 If a stored save cannot be parsed or migrated, `load()` keeps the raw original under `t2m.save.corrupt` (or `.corrupt.2`, `.3`, … if an earlier, different copy exists) and never rewrites the main key itself. Together with `.pre-v3` this means a failed migration cannot destroy progress.
+
+## D19 — Physical Spines are separate from Uplink IDs
+Enterable regions (Spines: MS-1, access points MS1-GW/GE/GN/GS) describe where the operator physically is. Uplink destinations (SN-01, SZ-03) describe remote connections. They never share IDs or gate each other; facilities merely offer shortcuts (e.g. the SH stall has an UPLINK SN-01 button). `simulate()` is unaffected by location.
+
+## D20 — Interior = scaled sector geometry
+An interior is the sector rect times an integer scale (Market Spine: 20x7 x4 = 80x28 local units, same silhouette and orientation). Gates map exactly onto access points (`macro = origin + local/scale`), so player positions inside and outside agree and the macro<->interior transition does not jump. Data-integrity tests enforce the invariants.
+
+## D21 — Movement module with a travelCost extension point
+`core/movement.js` owns enter/exit/move and `canEnter`. Movement is instant; every action returns `cost: travelCost(...)` which is `{timeMs:0, energy:0}` today. Timed travel or energy later changes that single function (and the interior `links` graph supplies edges), not the call sites.
+
+## D22 — Schema 4: player location
+`state.player = {area, node}` (`area` is `'macro'` or a spine id; `node` is an access id on the macro map or a gate/facility id inside). Migration 3->4 only adds the default (`macro`/`ms1_gw`). A real 0.3.0 export is committed as `tests/fixtures/save-v3-m11.json`; the raw old save is kept as `t2m.save.pre-v4`. Damaged player records fall back to the default in `playerLocation`.
+
+## D23 — Landscape-first with a rotate overlay
+The game is designed for phones held sideways: manifest `orientation: landscape`, an orientation-lock attempt on the first gesture when installed, and a CSS-only full-screen rotate overlay for touch phones in portrait (`(orientation: portrait) and (pointer: coarse) and (max-width: 820px)`). Landscape phones (`max-height: 540px`) get a left rail, a 40px status bar (the SYS button keeps a 44px hit area by overhanging the bar) and two-column panels. Desktop is unchanged.
+

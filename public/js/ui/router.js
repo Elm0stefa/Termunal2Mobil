@@ -5,11 +5,18 @@ export const ALIASES = { shop: 'radio', inventory: 'inv', scavenge: 'radio', sta
 
 export function createRouter({ views, container, navs, ctx, defaultId, aliases = ALIASES, onChange = () => {} }) {
   let current = null;
-  function idFromHash() {
+  // '#/map/market_spine' -> ['map', 'market_spine']. First segment = view id, remainder = route param.
+  function parts() {
     const raw = location.hash.replace(/^#\/?/, '');
-    const id = aliases[raw] || raw;
+    const i = raw.indexOf('/');
+    return i < 0 ? [raw, ''] : [raw.slice(0, i), raw.slice(i + 1)];
+  }
+  function idFromHash() {
+    const [first] = parts();
+    const id = aliases[first] || first;
     return views.some((v) => v.id === id) ? id : defaultId;
   }
+  const routeParam = () => (views.some((v) => v.id === (aliases[parts()[0]] || parts()[0])) ? parts()[1] : '');
   function render() {
     const id = idFromHash();
     const view = views.find((v) => v.id === id);
@@ -27,5 +34,6 @@ export function createRouter({ views, container, navs, ctx, defaultId, aliases =
     document.title = `${view.label} · Terminal 2 Mobil`;
   }
   window.addEventListener('hashchange', render);
-  return { render, current: () => current && current.id };
+  ctx.routeParam = routeParam;
+  return { render, routeParam, current: () => current && current.id };
 }

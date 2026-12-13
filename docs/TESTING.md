@@ -1,11 +1,23 @@
-# Phone test checklist (M1.1, v0.3.0)
+# Phone test checklist (Mod0004, v0.4.0)
 
-Open the deployed URL in Chrome on Android. Close and reopen the app once (or SYS -> Check for update) to get 0.3.0. Your 0.2.0 save upgrades automatically (a raw copy is kept as `t2m.save.pre-v3`).
+Open the deployed URL in Chrome on Android. Close and reopen the app once (or SYS -> Check for update) to get 0.4.0. Your 0.3.0 save upgrades automatically (a raw copy is kept as `t2m.save.pre-v4`); you start at MS1-GW.
+
+## Mod0004: landscape and Spine access (do these first, phone held sideways)
+A. Hold the phone in portrait: a full-screen ROTATE DEVICE screen covers everything. Turn it sideways: the game appears. (If installed from the home screen, the app should open in landscape.)
+B. Landscape: tabs are in a left rail, the status bar is thin, SYS is easy to tap. STAT, INV, DATA, RADIO (directory, handshake, SZ-03, SN-01) and SYS show two columns, nothing scrolls sideways, every button is comfortable to tap. Open the list-item sheet: it fits the short screen and scrolls.
+C. MAP: tap the Market Spine: the whole shape highlights with a MS-1 label chip. Tap a corridor line: it highlights with a CD-xx chip. Tap empty space: selection clears. The YOU marker shows at MS1-GW.
+D. Tap an access marker (MS1-GE): a small card shows MS1-GE -> MS-1, ENTER / CANCEL. ENTER zooms into the Spine and fades to the interior.
+E. Interior: pan and zoom with fingers; halls, bays, gates (MS1-xx) and facility shapes (SH square, ST hexagon, RC circle, SM diamond, SC triangle) are visible. Tap SH-01: card with MOVE HERE; after moving the YOU marker is there. UPLINK SN-01 opens RADIO and connects.
+F. RC-01: SCRAP ALL JUNK scraps only junk (disabled when none). ST-01: stash level + OPEN INV. SM-01: OFFLINE. SC-01: run status + UPLINK SZ-03.
+G. Tap a gate: EXIT VIA ... returns to the megastructure with YOU at that access point. The back button (MEGASTRUCTURE) changes the view only: you stay inside.
+H. Close and reopen: your position (and the interior if you were inside) is restored. Airplane mode: the interior still opens.
+
+## Retained checks (adapt to the landscape layout; the bottom tab bar is now the left rail)
 
 ## Navigation
-1. Bottom tabs read STAT, INV, DATA, MAP, RADIO; the status bar shows T2M-OS, LINK, credits, RUN and SYS. Everything fits 360-412px wide, no sideways scroll, tabs and SYS are easy to tap.
+1. Tabs (left rail) read STAT, INV, DATA, MAP, RADIO; the status bar shows T2M-OS, LINK, credits, RUN and SYS. Everything fits 800x360 to 915x412 landscape, no sideways scroll, tabs and SYS are easy to tap.
 2. Tap SYS: the system menu opens; BACK returns. Old links such as `/#/shop` land on RADIO.
-3. Desktop (>= 900px): left rail replaces the tab bar; MAP uses the whole area.
+3. Desktop (tall windows >= 900px): sidebar; MAP uses the whole area; no rotate screen.
 
 ## Map
 4. MAP: drag pans, two-finger pinch zooms, double-tap zooms in, + / - / RECENTER buttons work, the page itself never scrolls or bounces.
@@ -37,7 +49,7 @@ Open the deployed URL in Chrome on Android. Close and reopen the app once (or SY
 18. Switch to another app for ~10 s and return: play time did not jump; status bar showed HALT while away; runs and clients paused.
 19. Close and fully reopen: credits, stash, listings, upgrades, uplink, codex persisted.
 20. Airplane mode: the app still opens and plays.
-21. Save carried over from 0.2.0: credits, stash, listings and upgrades match what you had; DATA already lists the items you held.
+21. Save carried over from 0.3.0 (or 0.2.0): credits, stash, listings, upgrades and uplink match what you had; DATA already lists the items you held.
 
 ## Report back
 Device + Android/Chrome version, failing step numbers, screenshots if possible, and whether the handshake / map gestures feel right.

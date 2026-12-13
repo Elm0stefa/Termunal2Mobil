@@ -1,0 +1,112 @@
+{
+  "format": "t2m-save",
+  "schema": 3,
+  "gameVersion": "0.3.0",
+  "savedAt": "2026-12-13T10:39:32.628Z",
+  "state": {
+    "meta": {
+      "createdAt": "2026-12-13T10:39:31.991Z",
+      "version": "0.3.0"
+    },
+    "time": {
+      "ticks": 116,
+      "playTimeMs": 11600
+    },
+    "economy": {
+      "credits": 250,
+      "lifetimeEarned": 0,
+      "lifetimeSpent": 250
+    },
+    "inventory": {
+      "capacity": 20,
+      "stacks": [
+        {
+          "itemId": "battery_cell",
+          "qty": 1
+        },
+        {
+          "itemId": "battery_cell",
+          "qty": 3
+        }
+      ]
+    },
+    "shop": {
+      "reputation": 10,
+      "shelves": [
+        {
+          "itemId": "copper_coil",
+          "qty": 1,
+          "price": 15
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    "scavenge": {
+      "active": null
+    },
+    "customers": {
+      "nextArrivalMs": 999988400,
+      "offers": [],
+      "nextOfferId": 1
+    },
+    "upgrades": {
+      "shelf": 1,
+      "stash": 0
+    },
+    "uplink": {
+      "active": "shop_network",
+      "lastId": "shop_network",
+      "connections": 2
+    },
+    "world": {
+      "discovered": []
+    },
+    "codex": {
+      "items": {
+        "copper_coil": {
+          "firstSeenMs": 8200,
+          "found": 1
+        },
+        "battery_cell": {
+          "firstSeenMs": 4000,
+          "found": 3
+        }
+      }
+    },
+    "stats": {
+      "itemsSold": 0,
+      "customersServed": 0,
+      "customersLost": 0,
+      "itemsScavenged": 2,
+      "runsCompleted": 1,
+      "offersAccepted": 0
+    },
+    "rng": {
+      "s": 2429936736
+    },
+    "log": [
+      {
+        "t": 100,
+        "type": "info",
+        "text": "Uplink established: SZ-03 Scavenge Zone"
+      },
+      {
+        "t": 8200,
+        "type": "scavenge",
+        "text": "Quick Sweep done: +2 items (Copper Coil Bundle, Battery Cell)"
+      },
+      {
+        "t": 9300,
+        "type": "info",
+        "text": "Uplink established: SN-01 Shop Network"
+      },
+      {
+        "t": 9500,
+        "type": "upgrade",
+        "text": "New shelf slot built (4 total)"
+      }
+    ]
+  }
+}

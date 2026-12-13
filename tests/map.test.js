@@ -115,3 +115,69 @@ test('homeMaxZoom: reset fills a tall screen up to the cap, centred', async () =
   const c = v.toWorld(200, 350);
   assert.ok(Math.abs(c.x - 24) < 0.01 && Math.abs(c.y - 16) < 0.01, 'centred on world');
 });
+
+// ---- Mod0004: fitRect / getState / setState / lerpView / picking helpers ----
+import { easeInOut, lerpView, distToPolyline, pointInRect } from '../public/js/ui/map/viewport.js';
+
+test('fitRect centres the rect and leaves `pad` px on the limiting axis', () => {
+  const v = createViewport({ worldW: 48, worldH: 32, screenW: 800, screenH: 360, minZoom: 1, maxZoom: 8, pad: 60 });
+  const r = { x: 22, y: 9, w: 20, h: 7 };
+  const f = v.fitRect(r, 64);
+  near(f.scale, Math.min((800 - 128) / 20, (360 - 128) / 7));
+  const before = v.getState();
+  v.setState(f);
+  const tl = v.toScreen(r.x, r.y), br = v.toScreen(r.x + r.w, r.y + r.h);
+  near((tl.x + br.x) / 2, 400, 1e-6); near((tl.y + br.y) / 2, 180, 1e-6);
+  near(tl.y, 64, 1e-6); near(360 - br.y, 64, 1e-6); // height is the limiting axis
+  assert.notDeepEqual(before, v.getState());
+  near(v.state().scale, f.scale, 1e-9);
+});
+
+test('fitRect is pure and getState/setState round-trips', () => {
+  const v = mk();
+  v.zoomAt(2, 100, 100);
+  const s0 = v.getState();
+  v.fitRect({ x: 0, y: 0, w: 5, h: 5 }, 10);
+  assert.deepEqual(v.getState(), s0);
+  v.panBy(-20, 15);
+  const s1 = v.getState();
+  v.reset(); v.setState(s1);
+  near(v.getState().zoom, s1.zoom); near(v.getState().tx, s1.tx); near(v.getState().ty, s1.ty);
+  v.setState({ zoom: 99, tx: 0, ty: 0 });
+  near(v.getState().zoom, 8);
+});
+
+test('interior fit at pad P matches macro fitRect of the same sector (no jump)', () => {
+  const sw = 915, sh = 412, P = 64, rect = { x: 22, y: 9, w: 20, h: 7 };
+  const macro = createViewport({ worldW: 48, worldH: 32, screenW: sw, screenH: sh, minZoom: 1, maxZoom: 8, pad: 60 });
+  const inner = createViewport({ worldW: 80, worldH: 28, screenW: sw, screenH: sh, minZoom: 1, maxZoom: 8, pad: P });
+  macro.setState(macro.fitRect(rect, P)); inner.reset();
+  const a = macro.toScreen(rect.x, rect.y), b = macro.toScreen(rect.x + rect.w, rect.y + rect.h);
+  const c = inner.toScreen(0, 0), d = inner.toScreen(80, 28);
+  near(a.x, c.x, 1e-6); near(a.y, c.y, 1e-6); near(b.x, d.x, 1e-6); near(b.y, d.y, 1e-6);
+});
+
+test('easeInOut is monotone with fixed endpoints; lerpView hits both ends and keeps scale monotone', () => {
+  near(easeInOut(0), 0); near(easeInOut(1), 1); near(easeInOut(0.5), 0.5);
+  let prev = -1;
+  for (let i = 0; i <= 20; i++) { const e = easeInOut(i / 20); assert.ok(e >= prev); prev = e; }
+  const v = createViewport({ worldW: 48, worldH: 32, screenW: 800, screenH: 360, pad: 60, maxZoom: 8 });
+  const a = { ...v.getState(), scale: v.state().scale };
+  const b = v.fitRect({ x: 22, y: 9, w: 20, h: 7 }, 64);
+  const e0 = lerpView(a, b, 0, 800, 360), e1 = lerpView(a, b, 1, 800, 360);
+  near(e0.tx, a.tx); near(e1.tx, b.tx); near(e1.zoom, b.zoom);
+  let last = a.scale;
+  for (let i = 1; i <= 10; i++) {
+    const m = lerpView(a, b, i / 10, 800, 360);
+    const sc = m.zoom * (a.scale / a.zoom);
+    assert.ok(sc >= last - 1e-9); last = sc;
+  }
+});
+
+test('picking helpers: distToPolyline and pointInRect', () => {
+  near(distToPolyline({ x: 5, y: 3 }, [[0, 0], [10, 0]]), 3);
+  near(distToPolyline({ x: -4, y: 3 }, [[0, 0], [10, 0]]), 5);
+  near(distToPolyline({ x: 10, y: 5 }, [[0, 0], [10, 0], [10, 10]]), 0);
+  assert.ok(pointInRect({ x: 1, y: 1 }, { x: 0, y: 0, w: 2, h: 2 }));
+  assert.ok(!pointInRect({ x: 3, y: 1 }, { x: 0, y: 0, w: 2, h: 2 }));
+});

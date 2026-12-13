@@ -97,6 +97,23 @@ const hud = h('header', { class: 'hud' }, h('div', { class: 'hud__left' }, h('sp
 const app = document.getElementById('app');
 app.append(hud, nav, main);
 document.body.append(h('div', { class: 'crt', 'aria-hidden': 'true' }));
+// Landscape-first: shown by CSS only on touch phones held in portrait (see layout.css). Desktop never sees it.
+document.body.append(h('div', { class: 'rotate', id: 'rotate', role: 'alert' },
+  h('div', { class: 'rotate__glyph', 'aria-hidden': 'true' }),
+  h('div', { class: 'rotate__title' }, 'ROTATE DEVICE'),
+  h('div', { class: 'rotate__sub' }, 'T2M-OS requires landscape. Turn your phone sideways to continue.')));
+// Best-effort orientation lock on the first gesture (only possible when installed/fullscreen). Fails silently.
+{
+  const tryLock = () => {
+    window.removeEventListener('pointerdown', tryLock, true);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;
+    try {
+      const p = standalone && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape');
+      if (p && p.catch) p.catch(() => {});
+    } catch { /* unsupported */ }
+  };
+  window.addEventListener('pointerdown', tryLock, true);
+}
 
 let lastCredits = store.get().economy.credits;
 let route = null;

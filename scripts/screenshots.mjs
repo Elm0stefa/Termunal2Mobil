@@ -1,4 +1,5 @@
-// Captures screenshots and smoke-tests the app (M1.1 terminal UI). Starts the server unless SKIP_SERVER=1.
+// Captures screenshots and smoke-tests the app (Mod0004: landscape-first, Spine access + interiors). Starts the server unless SKIP_SERVER=1.
+// Mobile runs use landscape (Pixel 7 landscape 915x412 and 800x360). Portrait only checks the rotate screen.
 import { spawn } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,15 @@ const overflowed = (p) => p.evaluate(() => {
 });
 
 const TABS = ['stat', 'inv', 'data', 'map', 'radio'];
+const LAND = { ...devices['Pixel 7 landscape'] };
+const LAND_SMALL = { ...devices['Pixel 7 landscape'], viewport: { width: 800, height: 360 }, screen: { width: 800, height: 360 } };
+const nonFatal = async (name, fn) => {
+  try { await fn(); } catch (e) {
+    const at = (String(e.stack).match(/screenshots\.mjs:(\d+)/) || [])[1];
+    const msg = `${name}: ${String(e.message).split('\n')[0]}${at ? ` (screenshots.mjs:${at})` : ''}`;
+    failures.push(msg); console.log('FAIL-', msg);
+  }
+};
 const st = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.__t2m.store.get())));
 const open = async (p, id) => { await p.locator(`.nav [data-view="${id}"]`).tap().catch(() => p.locator(`.nav [data-view="${id}"]`).click()); await p.waitForTimeout(250); };
 const hash = (p) => p.evaluate(() => location.hash);
@@ -50,7 +60,7 @@ const browser = await chromium.launch();
 try {
   // ---- Mobile basics: navigation across all five tabs + SYS, status bar, pause ----
   {
-    const mctx = await browser.newContext({ ...devices['Pixel 7'] });
+    const mctx = await browser.newContext(LAND);
     const m = await mctx.newPage();
     watch(m, 'mobile');
     await m.goto(BASE);
@@ -69,7 +79,13 @@ try {
     check((await hash(m)) === '#/sys', 'SYS button opens #/sys');
     await m.screenshot({ path: `${OUT}/mobile-sys.png` });
     check(await m.locator('.main.main--full').count() === 0, 'main--full removed outside the map');
-    check(await m.locator('.nav').isVisible(), 'bottom tab bar visible');
+    {
+      const nb = await m.locator('.nav').boundingBox();
+      const hb = await m.locator('.hud').boundingBox();
+      check(await m.locator('.nav').isVisible() && nb.x === 0 && nb.width < 150 && nb.height > nb.width, `landscape phone: left rail visible (${Math.round(nb.width)}px wide)`);
+      check(hb.height <= 40.5, `landscape phone: compact status bar (${Math.round(hb.height)}px)`);
+      check(await m.locator('#rotate').isVisible() === false, 'rotate screen hidden in landscape');
+    }
     check((await m.textContent('#hud-link')).includes('LINK: NONE'), 'status bar shows LINK: NONE');
 
     // Legacy hashes
@@ -93,7 +109,7 @@ try {
     });
     check((await m.textContent('#hud-clock')).trim() === 'HALT', 'status bar shows HALT when hidden');
     const saved = await m.evaluate(() => localStorage.getItem('t2m.save'));
-    check(!!saved && JSON.parse(saved).format === 't2m-save' && JSON.parse(saved).schema === 3, 'schema-3 save exists in localStorage after hide');
+    check(!!saved && JSON.parse(saved).format === 't2m-save' && JSON.parse(saved).schema === 4, 'schema-4 save exists in localStorage after hide');
     const p1 = await m.evaluate(() => window.__t2m.store.get().time.playTimeMs);
     await m.waitForTimeout(500);
     check(p1 === (await m.evaluate(() => window.__t2m.store.get().time.playTimeMs)), 'play time frozen while hidden');
@@ -106,8 +122,8 @@ try {
   }
 
   // ---- Seeded screenshots at 360 and 412 ----
-  for (const [w, tag] of [[360, '360'], [412, '412']]) {
-    const c = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: w, height: 760 } });
+  for (const [w, tag] of [[800, '800x360'], [915, '915x412']]) {
+    const c = await browser.newContext(w === 800 ? LAND_SMALL : LAND);
     const p = await c.newPage();
     watch(p, 'mobile' + tag);
     await p.goto(BASE);
@@ -116,7 +132,13 @@ try {
     const shot = async (name, full) => {
       await p.waitForTimeout(250);
       await p.screenshot({ path: `${OUT}/m11-${tag}-${name}.png`, fullPage: false });
-      check(!(await overflowed(p)), `${tag}px ${name}: no horizontal overflow`);
+      check(!(await overflowed(p)), `${tag} ${name}: no horizontal overflow`);
+      if (name !== 'map') {
+        const small = await p.evaluate(() => [...document.querySelectorAll('button, a.nav__item, .hud__sys, .chip, a.btn')]
+          .filter((e) => e.offsetParent && !e.closest('.sheet')).map((e) => { const r = e.getBoundingClientRect(); return `${e.textContent.trim().slice(0, 16)} ${Math.round(r.width)}x${Math.round(r.height)}`; })
+          .filter((t) => { const [w, h] = t.split(' ').pop().split('x').map(Number); return w < 43.5 || h < 43.5; }));
+        check(small.length === 0, `${tag} ${name}: touch targets >= 44px${small.length ? ' (' + small.join(', ') + ')' : ''}`);
+      }
       void full;
     };
     for (const id of ['stat', 'inv', 'data', 'map']) { await open(p, id); await shot(id); }
@@ -141,28 +163,29 @@ try {
     await p.locator('#sheet [data-item="servo_motor"]').tap();
     await p.waitForTimeout(250);
     await p.screenshot({ path: `${OUT}/m11-${tag}-sheet.png` });
+    check(await p.evaluate(() => { const e = document.querySelector('.sheet__panel'); return e.getBoundingClientRect().bottom <= innerHeight + 0.5 && e.getBoundingClientRect().top >= -0.5; }), `${tag} sheet fits the short height (scrollable)`);
     const sbox = await p.locator('.sheet__panel').boundingBox();
-    check(sbox.x >= 0 && sbox.x + sbox.width <= w + 0.5, `${tag}px list-item sheet fits width`);
+    check(sbox.x >= 0 && sbox.x + sbox.width <= w + 0.5, `${tag} list-item sheet fits width`);
     for (const b of await p.locator('#sheet button').all()) {
       const bb = await b.boundingBox();
-      if (bb && bb.height < 43.5) check(false, `${tag}px sheet button too short (${bb.height}): ${await b.textContent()}`);
+      if (bb && bb.height < 43.5) check(false, `${tag} sheet button too short (${bb.height}): ${await b.textContent()}`);
     }
     await p.locator('#sheet-cancel').tap();
-    check((await p.locator('#sheet').count()) === 0, `${tag}px sheet closes on Cancel`);
+    check((await p.locator('#sheet').count()) === 0, `${tag} sheet closes on Cancel`);
     await open(p, 'inv'); await shot('inv-linked');
-    check((await p.locator('#stash-list [data-act="stock"]').count()) > 0, `${tag}px INV shows List item when linked to SN-01`);
+    check((await p.locator('#stash-list [data-act="stock"]').count()) > 0, `${tag} INV shows List item when linked to SN-01`);
     await p.locator('.hud__sys').tap(); await shot('sys');
     // touch targets >= 44px for tabs and SYS
     for (const sel of ['.nav__item', '.hud__sys']) for (const el of await p.locator(sel).all()) {
       const bb = await el.boundingBox();
-      if (bb && (bb.height < 43.5 || bb.width < 43.5)) check(false, `${tag}px ${sel} touch target too small (${bb.width}x${bb.height})`);
+      if (bb && (bb.height < 43.5 || bb.width < 43.5)) check(false, `${tag} ${sel} touch target too small (${bb.width}x${bb.height})`);
     }
     await c.close();
   }
 
-  // ---- Map interaction (touch, 360px) ----
+  // ---- Map interaction (touch, landscape) ----
   {
-    const c = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 360, height: 760 } });
+    const c = await browser.newContext(LAND);
     const p = await c.newPage();
     watch(p, 'map');
     await p.goto(BASE + '#/map');
@@ -178,8 +201,8 @@ try {
     await p.touchscreen.tap(sn.x, sn.y);
     await p.waitForTimeout(350);
     check((await p.locator('[data-selected]').first().getAttribute('data-selected')) === 'shop_network', 'tapping a marker selects it');
-    await p.screenshot({ path: `${OUT}/map-360-selected.png` });
-    check(!(await overflowed(p)), 'map 360 selected: no horizontal overflow');
+    await p.screenshot({ path: `${OUT}/map-landscape-selected.png` });
+    check(!(await overflowed(p)), 'map selected: no horizontal overflow');
     const z0 = await zoom();
     await p.getByRole('button', { name: /zoom in|^\+$/i }).first().tap();
     await p.waitForTimeout(300);
@@ -236,7 +259,7 @@ try {
 
   // ---- Gameplay + uplink flow (fresh game, touch) ----
   {
-    const c = await browser.newContext({ ...devices['Pixel 7'], acceptDownloads: true });
+    const c = await browser.newContext({ ...LAND, acceptDownloads: true });
     const p = await c.newPage();
     watch(p, 'flow');
     p.on('dialog', (d) => d.accept());
@@ -376,7 +399,7 @@ try {
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /export save/i }).tap()]);
     const dlPath = await dl.path();
     const exported = JSON.parse(await readFile(dlPath, 'utf8'));
-    check(exported.schema === 3 && !!exported.state.codex && !!exported.state.uplink, 'exported save is schema 3 with codex + uplink');
+    check(exported.schema === 4 && !!exported.state.codex && !!exported.state.uplink && !!exported.state.player, 'exported save is schema 4 with codex + uplink + player');
     const sold = (await st(p)).stats.itemsSold;
     await p.getByRole('button', { name: /reset save/i }).tap();
     await p.getByRole('button', { name: /confirm reset/i }).tap();
@@ -392,7 +415,7 @@ try {
 
   // ---- 0.2.0 save carried over (v2 fixture migrates on load) ----
   {
-    const c = await browser.newContext({ ...devices['Pixel 7'] });
+    const c = await browser.newContext(LAND);
     const p = await c.newPage();
     watch(p, 'migrate');
     const raw = await readFile(FIXTURE('save-v2-m1.json'), 'utf8');
@@ -402,11 +425,247 @@ try {
     const s = await st(p);
     const v2 = JSON.parse(raw).state;
     check(s.economy.credits === v2.economy.credits || s.economy.credits >= 0, 'v2 fixture loads');
-    check(!!s.codex && !!s.uplink && !!s.world && Object.keys(s.codex.items).length > 0, 'v2 fixture migrated to schema 3 (codex seeded)');
+    check(!!s.codex && !!s.uplink && !!s.world && Object.keys(s.codex.items).length > 0, 'v2 fixture migrated through to the current schema (codex seeded)');
     check(s.shop.shelves.length === v2.shop.shelves.length && s.upgrades.shelf === v2.upgrades.shelf, 'v2 listings and upgrades preserved');
-    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v3'))) === raw, 'raw pre-migration save kept under .pre-v3');
+    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v4'))) === raw, 'raw pre-migration save kept under .pre-v4');
+    check(s.player && s.player.area === 'macro' && s.player.node === 'ms1_gw', 'v2 fixture gets the default player location');
     await c.close();
   }
+
+
+  // ---- 0.3.0 save (real v3 export) migrates to schema 4 ----
+  await nonFatal('v3 fixture migration', async () => {
+    const c = await browser.newContext(LAND);
+    const p = await c.newPage();
+    watch(p, 'migrate-v3');
+    const raw = await readFile(FIXTURE('save-v3-m11.json'), 'utf8');
+    const v3 = JSON.parse(raw).state;
+    await p.addInitScript((r) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('t2m.save', r); } }, raw);
+    await p.goto(BASE);
+    await p.waitForSelector('.nav__item');
+    const s = await st(p);
+    check(s.player.area === 'macro' && s.player.node === 'ms1_gw', 'v3 fixture: default player location added');
+    check(JSON.stringify(s.shop.shelves) === JSON.stringify(v3.shop.shelves) && s.upgrades.shelf === v3.upgrades.shelf && s.uplink.connections === v3.uplink.connections, 'v3 fixture: listings, upgrades and uplink preserved');
+    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v4'))) === raw, 'v3 fixture: raw save kept under .pre-v4');
+    await c.close();
+  });
+
+  // ---- Portrait phone: rotate screen ----
+  await nonFatal('portrait rotate screen', async () => {
+    const c = await browser.newContext({ ...devices['Pixel 7'] });
+    const p = await c.newPage();
+    watch(p, 'portrait');
+    await p.goto(BASE);
+    await p.waitForSelector('#rotate');
+    await p.waitForTimeout(300);
+    check(await p.locator('#rotate').isVisible(), 'portrait phone shows the rotate screen');
+    check((await p.textContent('#rotate')).includes('ROTATE DEVICE') && (await p.textContent('#rotate')).includes('landscape'), 'rotate screen text: ROTATE DEVICE / requires landscape');
+    const vp = p.viewportSize();
+    const rb = await p.locator('#rotate').boundingBox();
+    check(rb.x <= 0.5 && rb.y <= 0.5 && rb.width >= vp.width - 1 && rb.height >= vp.height - 1, 'rotate screen covers the whole viewport');
+    check(await p.evaluate(() => { const a = document.getElementById('app'); const r = document.getElementById('rotate'); const z = (e) => Number(getComputedStyle(e).zIndex) || 0; return getComputedStyle(a).visibility === 'hidden' && z(r) > 90; }), 'app is hidden behind the rotate screen and the overlay is topmost');
+    check(await p.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#rotate') !== null), 'rotate screen receives taps (nothing above it)');
+    await p.screenshot({ path: `${OUT}/portrait-rotate.png` });
+    // rotating to landscape reveals the app
+    await p.setViewportSize({ width: vp.height, height: vp.width });
+    await p.waitForTimeout(300);
+    check(!(await p.locator('#rotate').isVisible()) && (await p.locator('.nav__item').first().isVisible()), 'landscape: rotate screen gone, app visible');
+    await c.close();
+  });
+
+  // ---- Mod0004: Spine access + interior (touch, landscape) ----
+  await nonFatal('mod0004 map flow', async () => {
+    const c = await browser.newContext({ ...LAND, acceptDownloads: true });
+    await c.grantPermissions([]).catch(() => {});
+    const p = await c.newPage();
+    watch(p, 'mod0004');
+    await p.goto(BASE + '#/map');
+    await p.waitForSelector('[data-region]');
+    await p.evaluate(() => window.__t2m.store.update((s) => { s.customers.nextArrivalMs = 1e9; }));
+    await p.waitForTimeout(500);
+    const player = () => p.locator('[data-player]').first();
+    const xy = async () => ({ x: Number(await player().getAttribute('data-x')), y: Number(await player().getAttribute('data-y')) });
+    const near = (a, b) => Math.abs(a.x - b.x) < 0.06 && Math.abs(a.y - b.y) < 0.06;
+    const sel = async () => ({ kind: await p.locator('.mapview').first().getAttribute('data-selected-kind'), id: await p.locator('.mapview').first().getAttribute('data-selected') });
+    // screen point on a map element: centre of a geometry element, or a point part-way along a path/polyline
+    const pointOn = (selector, frac = 0.5) => p.locator(selector).first().evaluate((el, f) => {
+      const m = el.getScreenCTM();
+      let pt;
+      if (el.getPointAtLength) { pt = el.getPointAtLength(el.getTotalLength() * f); }
+      else if (el.points && el.points.numberOfItems > 1) { const a = el.points.getItem(0), b = el.points.getItem(1); pt = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+      else { const b = el.getBBox(); pt = { x: b.x + b.width * f, y: b.y + b.height * f }; }
+      return { x: m.a * pt.x + m.c * pt.y + m.e, y: m.b * pt.x + m.d * pt.y + m.f };
+    }, frac);
+
+    check(near(await xy(), { x: 22, y: 12 }), 'YOU marker starts at MS1-GW (22,12)');
+    check((await p.locator('[data-access]').count()) === 4, 'four access markers on the megastructure map');
+    await p.screenshot({ path: `${OUT}/mod4-1-megastructure.png` });
+
+    // select the sector: tap its lower-right interior (away from markers)
+    const rb = await p.locator('[data-region="market_spine"]').first().boundingBox();
+    await p.touchscreen.tap(rb.x + rb.width * 0.7, rb.y + rb.height * 0.85);
+    await p.waitForTimeout(350);
+    let sl = await sel();
+    check(sl.id === 'market_spine', `tapping a sector selects it (${sl.kind}/${sl.id})`);
+    check(((await p.locator('.mapview').textContent()) || '').includes('MS-1') && ((await p.locator('.mapview').textContent()) || '').includes('MARKET SPINE'), 'sector label chip shows MS-1 · MARKET SPINE');
+    await p.screenshot({ path: `${OUT}/mod4-2-spine-selected.png` });
+    // corridor
+    const cp = await pointOn('[data-corridor="spine_main"]', 0.8); // long corridor (22,12)->(14,12)->(14,18); 0.8 is on the vertical leg, away from the MS1-GW marker
+    await p.touchscreen.tap(cp.x, cp.y);
+    await p.waitForTimeout(350);
+    sl = await sel();
+    check(sl.id === 'spine_main', `tapping a corridor selects it (${sl.kind}/${sl.id})`);
+    check(((await p.locator('.mapview').textContent()) || '').includes('CD-01'), 'corridor label chip shows CD-01');
+    await p.screenshot({ path: `${OUT}/mod4-3-corridor-selected.png` });
+    // empty map clears
+    await p.touchscreen.tap(rb.x + rb.width * 0.5, Math.max(4, rb.y - 40));
+    await p.waitForTimeout(300);
+    // access marker -> confirmation card
+    const ap = await pointOn('[data-access="ms1_ge"]', 0.5);
+    await p.touchscreen.tap(ap.x, ap.y);
+    await p.waitForTimeout(350);
+    sl = await sel();
+    check(sl.id === 'ms1_ge', `tapping an access marker selects it (${sl.kind}/${sl.id})`);
+    const accessText = (await p.locator('.mapview').textContent()) || '';
+    check(accessText.includes('MS1-GE') && accessText.includes('MS-1'), 'access confirmation shows MS1-GE → MS-1');
+    check(await p.getByRole('button', { name: /^enter$/i }).first().isEnabled(), 'ENTER is enabled for MS1-GE');
+    await p.screenshot({ path: `${OUT}/mod4-4-access-confirm.png` });
+    // CANCEL clears, re-select, ENTER
+    await p.getByRole('button', { name: /^cancel$/i }).first().tap();
+    await p.waitForTimeout(250);
+    await p.touchscreen.tap(ap.x, ap.y);
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: /^enter$/i }).first().tap();
+    await p.waitForTimeout(260);
+    await p.screenshot({ path: `${OUT}/mod4-5-transition.png` });
+    await p.waitForSelector('[data-interior]', { timeout: 5000 });
+    await p.waitForTimeout(400);
+    check((await hash(p)) === '#/map/market_spine', 'ENTER navigates to #/map/market_spine');
+    let s = await st(p);
+    check(s.player.area === 'market_spine' && s.player.node === 'g_e', 'player is inside MS-1 at the east gate');
+    check(await p.locator('[data-interior]').first().isVisible(), 'interior view visible');
+    check(near(await xy(), { x: 42, y: 12 }), 'player marker at MS1-GE macro position (42,12)');
+    const closeCard = async () => { const b = p.locator('.mapcard__close').first(); if (await b.isVisible().catch(() => false)) { await b.tap(); await p.waitForTimeout(250); } };
+    check(((await p.locator('.mapview').textContent()) || '').includes('MS-1'), 'interior header names MS-1');
+    check(!(await overflowed(p)), 'interior: no horizontal overflow');
+    check((await p.locator('[data-facility]').count()) === 5 && (await p.locator('[data-gate]').count()) === 4, 'interior shows 5 facilities and 4 gates');
+    const shapes = (await p.locator('[data-facility]').evaluateAll((els) => els.map((e) => e.getAttribute('data-shape')))).sort().join(',');
+    check(shapes === 'circle,diamond,hexagon,square,triangle', `facility shapes: ${shapes}`);
+    await p.screenshot({ path: `${OUT}/mod4-6-interior-landscape.png` });
+
+    // facility select -> card -> MOVE HERE
+    const fp = await pointOn('[data-facility="sh_01"]', 0.5);
+    await p.touchscreen.tap(fp.x, fp.y);
+    await p.waitForTimeout(350);
+    check(((await p.locator('.mapview').textContent()) || '').includes('SH-01'), 'facility card shows SH-01');
+    check((await p.locator('[data-facility-card="sh_01"]').count()) === 1, 'facility card content rendered (shop interaction)');
+    await p.screenshot({ path: `${OUT}/mod4-7-facility-card.png` });
+    await p.getByRole('button', { name: /move here/i }).first().tap();
+    await p.waitForTimeout(300);
+    s = await st(p);
+    check(s.player.area === 'market_spine' && s.player.node === 'sh_01', 'MOVE HERE moves the player to SH-01');
+    check(near(await xy(), { x: 22 + 22 / 4, y: 9 + 5 / 4 }), 'player marker macro coords consistent (27.5,10.25)');
+    check((await p.getByText(/you are here/i).count()) >= 1, 'card shows YOU ARE HERE');
+    // other facility interactions render
+    for (const [id, text] of [['st_01', /OPEN INV/], ['rc_01', /SCRAP ALL JUNK/], ['sm_01', /OFFLINE/], ['sc_01', /UPLINK SZ-03/]]) {
+      await closeCard(); // the compact card overlays the right half of the interior in landscape
+      const q = await pointOn(`[data-facility="${id}"]`, 0.5);
+      await p.touchscreen.tap(q.x, q.y);
+      await p.waitForTimeout(300);
+      check((await p.locator(`[data-facility-card="${id}"]`).count()) === 1 && text.test((await p.locator(`[data-facility-card="${id}"]`).textContent()) || ''), `${id}: facility card content (${text})`);
+    }
+    // facility action: UPLINK SN-01 navigates to RADIO
+    await closeCard();
+    const sp = await pointOn('[data-facility="sh_01"]', 0.5);
+    await p.touchscreen.tap(sp.x, sp.y);
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: /uplink sn-01/i }).first().tap();
+    await p.waitForSelector('#handshake');
+    check((await hash(p)) === '#/radio', 'UPLINK SN-01 from SH-01 navigates to RADIO and starts the handshake');
+    await p.locator('#hs-skip').tap();
+    await p.waitForSelector('[data-dest="shop"]');
+    check((await st(p)).uplink.active === 'shop_network', 'UPLINK SN-01 connected the Shop Network');
+    // RC-01 scraps junk via the existing action
+    await p.evaluate(() => window.__t2m.store.update((x) => { x.inventory.stacks = [{ itemId: 'rebar_hook', qty: 3 }, { itemId: 'servo_motor', qty: 1 }]; }));
+    const cr0 = (await st(p)).economy.credits;
+    await p.goto(BASE + '#/map/market_spine');
+    await p.waitForSelector('[data-interior]');
+    await closeCard();
+    const rp = await pointOn('[data-facility="rc_01"]', 0.5);
+    await p.touchscreen.tap(rp.x, rp.y);
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: /scrap all junk/i }).first().tap();
+    s = await st(p);
+    check(s.economy.credits > cr0 && !s.inventory.stacks.some((x) => x.itemId === 'rebar_hook') && s.inventory.stacks.some((x) => x.itemId === 'servo_motor'), 'SCRAP ALL JUNK scrapped only junk and paid credits');
+    check(await p.getByRole('button', { name: /scrap all junk/i }).first().isDisabled(), 'SCRAP ALL JUNK disabled when no junk remains');
+
+    // gate -> EXIT
+    await closeCard();
+    const gp = await pointOn('[data-gate="g_w"]', 0.5);
+    await p.touchscreen.tap(gp.x, gp.y);
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: /exit via ms1-gw/i }).first().tap();
+    await p.waitForFunction(() => location.hash === '#/map', null, { timeout: 5000 }).catch(() => {});
+    await p.waitForSelector('[data-region]');
+    await p.waitForTimeout(900);
+    s = await st(p);
+    check(s.player.area === 'macro' && s.player.node === 'ms1_gw', 'EXIT VIA MS1-GW returns to the macro map with the player at MS1-GW');
+    check((await hash(p)) === '#/map' && near(await xy(), { x: 22, y: 12 }), `macro view, YOU marker at (22,12) (hash ${await hash(p)}, marker ${JSON.stringify(await xy())})`);
+
+    // back button is view-only; reload persistence
+    const ap2 = await pointOn('[data-access="ms1_gs"]', 0.5);
+    await p.touchscreen.tap(ap2.x, ap2.y);
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: /^enter$/i }).first().tap();
+    await p.waitForSelector('[data-interior]', { timeout: 5000 });
+    await p.waitForTimeout(400);
+    await p.getByRole('button', { name: /megastructure/i }).first().tap();
+    await p.waitForSelector('[data-region]', { timeout: 5000 });
+    await p.waitForTimeout(700);
+    check((await hash(p)) === '#/map' && (await st(p)).player.area === 'market_spine', '◂ MEGASTRUCTURE changes the view only; the player stays inside');
+    await p.screenshot({ path: `${OUT}/mod4-8-back-to-macro.png` });
+    await p.goto(BASE + '#/map/market_spine');
+    await p.waitForSelector('[data-interior]');
+    await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });
+    await p.reload();
+    await p.waitForSelector('[data-interior]');
+    s = await st(p);
+    check((await hash(p)) === '#/map/market_spine' && s.player.area === 'market_spine' && s.player.node === 'g_s', 'reload on #/map/market_spine shows the interior with the player location persisted');
+    // opening the MAP tab while inside a Spine shows the interior
+    await open(p, 'stat');
+    await open(p, 'map');
+    await p.waitForTimeout(500);
+    check((await p.locator('[data-interior]').count()) === 1, 'MAP tab opens the interior while the player is inside a Spine');
+
+    // offline interior via the service worker
+    await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true));
+    await p.waitForTimeout(1500);
+    await c.setOffline(true);
+    await p.goto(BASE + '#/map/market_spine').catch(() => {});
+    await p.reload().catch(() => {});
+    await p.waitForSelector('[data-interior]', { timeout: 8000 });
+    check(await p.locator('[data-interior]').first().isVisible(), 'interior loads offline (service worker shell)');
+    await c.setOffline(false);
+    await c.close();
+  });
+
+  // ---- Mod0004 interior at 800x360 (short landscape) ----
+  await nonFatal('interior 800x360', async () => {
+    const c = await browser.newContext(LAND_SMALL);
+    const p = await c.newPage();
+    watch(p, 'mod0004-small');
+    await p.goto(BASE);
+    await p.waitForSelector('.nav__item');
+    await p.evaluate(() => window.__t2m.store.update((s) => { s.player = { area: 'market_spine', node: 'rc_01' }; s.customers.nextArrivalMs = 1e9; }));
+    await p.goto(BASE + '#/map/market_spine');
+    await p.waitForSelector('[data-interior]');
+    await p.waitForTimeout(500);
+    check(!(await overflowed(p)), '800x360 interior: no horizontal overflow');
+    const box = await p.locator('[data-interior]').first().boundingBox();
+    check(box.width > 300 && box.height > 150, `800x360 interior has usable size (${Math.round(box.width)}x${Math.round(box.height)})`);
+    await p.screenshot({ path: `${OUT}/mod4-9-interior-800x360.png` });
+    await c.close();
+  });
 
   // ---- Desktop 1280x800 ----
   {
@@ -418,6 +677,7 @@ try {
     await d.evaluate(seed);
     const box = await d.locator('.nav').boundingBox();
     check(box.width < 300 && box.x === 0, 'desktop shows left sidebar');
+    check(!(await d.locator('#rotate').isVisible()), 'desktop never shows the rotate screen');
     for (const id of ['stat', 'inv', 'data']) {
       await d.click(`.nav [data-view="${id}"]`);
       await d.waitForTimeout(300);
@@ -462,6 +722,14 @@ try {
     await d.click('.hud__sys');
     await d.waitForTimeout(300);
     await d.screenshot({ path: `${OUT}/desktop-sys.png` });
+    await nonFatal('desktop interior', async () => {
+      await d.evaluate(() => window.__t2m.store.update((x) => { x.player = { area: 'market_spine', node: 'sh_01' }; }));
+      await d.goto(BASE + '#/map/market_spine');
+      await d.waitForSelector('[data-interior]');
+      await d.waitForTimeout(500);
+      check(!(await overflowed(d)), 'desktop interior: no horizontal overflow');
+      await d.screenshot({ path: `${OUT}/mod4-10-interior-desktop.png` });
+    });
     await dctx.close();
   }
 } finally {

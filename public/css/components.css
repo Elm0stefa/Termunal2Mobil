@@ -156,3 +156,10 @@
 .presets .btn { padding: 0 2px; font-size: var(--fs-xs); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
 .sheet__foot { display: flex; gap: var(--s-2); }
 .sheet__foot .btn { flex: 1; }
+
+/* ---- facility interaction card (inside the map's compact card) ---- */
+.facard { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.facard .kv { gap: 2px var(--s-3); }
+.facard .kv dt, .facard .kv dd { font-size: var(--fs-xs); }
+.facard .hint { font-size: var(--fs-xs); }
+.facard .btns .btn { min-height: var(--tap); }

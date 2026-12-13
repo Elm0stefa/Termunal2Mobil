@@ -10,7 +10,7 @@ import { simulate } from '../public/js/core/sim.js';
 import { memoryStorage } from './helpers.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
-const mgr = (storage) => createSaveManager({ storage, key: 't2m.save', schema: 3, gameVersion: '0.3.0', migrations });
+const mgr = (storage) => createSaveManager({ storage, key: 't2m.save', schema: 4, gameVersion: '0.4.0', migrations });
 
 test('uplink: statuses and network list', () => {
   const s = createInitialState({ now: 1 });
@@ -88,22 +88,22 @@ test('migration 2 -> 3 on the committed 0.2.0 fixture keeps everything and seeds
   assert.equal(out.codex.items[before.inventory.stacks[0].itemId].firstSeenMs, before.time.playTimeMs);
 });
 
-test('v2 fixture loads via the save manager, backs up pre-v3, then runs', () => {
+test('v2 fixture loads via the save manager, backs up pre-v4, then runs', () => {
   const raw = fixture('save-v2-m1.json');
   const st = memoryStorage({ 't2m.save': raw });
   const m = mgr(st);
   const s = m.load();
   assert.ok(s); assert.ok(s.codex && s.uplink && s.world);
-  assert.equal(st.getItem('t2m.save.pre-v3'), raw);
+  assert.equal(st.getItem('t2m.save.pre-v4'), raw);
   m.save(s);
   const s2 = m.load();
-  assert.equal(st.getItem('t2m.save.pre-v3'), raw, 'backup is not overwritten by later loads');
+  assert.equal(st.getItem('t2m.save.pre-v4'), raw, 'backup is not overwritten by later loads');
   assert.deepEqual(s2, s);
   for (let i = 0; i < 300; i++) simulate(s, 100);
   assert.ok(s.time.ticks > 300);
 });
 
-test('v1 fixture chains 1 -> 2 -> 3', () => {
+test('v1 fixture chains 1 -> 2 -> 3 -> 4', () => {
   const raw = fixture('save-v1-m0.json');
   const st = memoryStorage({ 't2m.save': raw });
   const s = mgr(st).load();
@@ -111,7 +111,7 @@ test('v1 fixture chains 1 -> 2 -> 3', () => {
   assert.equal(s.economy.credits, JSON.parse(raw).state.economy.credits);
   assert.deepEqual(s.codex, { items: {} });
   assert.deepEqual(s.uplink, { active: null, lastId: null, connections: 0 });
-  assert.equal(st.getItem('t2m.save.pre-v3'), raw);
+  assert.equal(st.getItem('t2m.save.pre-v4'), raw);
   assert.deepEqual(v2ToV3(v1ToV2(JSON.parse(raw).state)).codex, { items: {} });
 });
 
@@ -119,7 +119,7 @@ test('no backup written for a current-schema save', () => {
   const st = memoryStorage(); const m = mgr(st);
   m.save(createInitialState());
   m.load();
-  assert.equal(st.getItem('t2m.save.pre-v3'), null);
+  assert.equal(st.getItem('t2m.save.pre-v4'), null);
 });
 
 test('v3 export/import round-trip', () => {

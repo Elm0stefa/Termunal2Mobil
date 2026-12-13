@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance.js';
+import { DEFAULT_PLAYER } from './movement.js';
 
 // Pure state migrations, { fromSchema: state => nextState }.
 export function v1ToV2(old) {
@@ -34,4 +35,8 @@ export function v2ToV3(old) {
     codex: old.codex || { items },
   };
 }
-export const migrations = { 1: v1ToV2, 2: v2ToV3 };
+// 3 -> 4: physical player location (Mod0004). Everything else untouched.
+export function v3ToV4(old) {
+  return { ...old, player: old.player || { ...DEFAULT_PLAYER } };
+}
+export const migrations = { 1: v1ToV2, 2: v2ToV3, 3: v3ToV4 };

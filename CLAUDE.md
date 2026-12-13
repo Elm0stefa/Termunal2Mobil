@@ -6,23 +6,23 @@ An original mobile-first management/shop game inside a megastructure, played thr
 - Framework-free: HTML, CSS, vanilla JS ES modules. No build step. No runtime dependencies. `package.json` only holds scripts.
 - Everything deployable lives in `public/` (Cloudflare Pages output dir). Use relative paths only (no leading `/`).
 - `public/js/core/*` must not touch DOM/window directly; inject storage, time, schedulers. Exception: `core/lifecycle.js` is browser glue.
-- Mobile-first: touch targets >= 44px, no hover-only interactions, `viewport-fit=cover` + safe-area insets, `touch-action: manipulation`, no body overscroll, works in portrait. Desktop >= 900px shows a left sidebar instead of the bottom tab bar.
+- Mobile-first: touch targets >= 44px, no hover-only interactions, `viewport-fit=cover` + safe-area insets, `touch-action: manipulation`, no body overscroll, landscape-first (portrait phones get the rotate overlay). Desktop >= 900px shows a left sidebar instead of the bottom tab bar.
 - Do not copy content from any existing game.
 
 ## Module map
 - `public/index.html`, `manifest.webmanifest`, `sw.js`, `_headers`, `icons/`
 - `public/css/` tokens (variables), base (incl. CRT layer), layout (status bar, tab bar/rail, `main--full`), components, map (Agent A)
-- `public/js/config.js` — GAME_VERSION, SAVE_SCHEMA (3), TICK_MS, AUTOSAVE_MS, SAVE_KEY
+- `public/js/config.js` — GAME_VERSION, SAVE_SCHEMA (4), TICK_MS, AUTOSAVE_MS, SAVE_KEY
 - `public/js/main.js` — bootstrap (load/new game, clock, lifecycle, UI, SW registration), `ctx.act(fn,args)`, `window.__t2m` debug aid (`store`, `act`, `simulate(ms)`)
-- `public/js/core/` — `events`, `state` (initial state + store), `clock` (fixed-step), `save` (versioned envelope), `lifecycle` (visibility glue), `rng` (seeded mulberry32, state in `state.rng.s`), `log`, `inventory` (stash helpers + scrap), `shop` (stock/price/unstock/upgrades/offers actions), `scavenge` (startRun + stepScavenge), `customers` (arrivals, buyer decisions, seller offers), `sim` (`simulate(state, dt)` runs the systems per tick), `uplink` (connect/disconnect/status/listNetworks), `migrations` (schema migrations map)
-- `public/js/data/` — `items`, `customers` (archetypes), `scavenge` (run tiers), `balance` (all tunables), `locations` (megastructure locations + destination ids), `map` (grid, sectors, corridors)
-- `public/js/ui/` — `dom` (h helper), `router` (hash tabs + legacy aliases), `toast`, `format`, `live` (signature-based region rendering), `sheet` (bottom sheet), `stocksheet` (list-item/price sheet), `prefs` (UI prefs in `t2m.prefs`, CRT toggle), `uplink/registry` (`registerDestination`), `uplink/handshake` (UI-only ~1.2 s sequence), `destinations/{scavenge,shop}` (RADIO bodies), `map/{viewport,mapview}` + `views/map` (Agent A), `views/*` (`{id,label,icon,render(container,ctx)}`; render may return a cleanup fn). Tabs: STAT, INV, DATA, MAP, RADIO; `#/sys` is a menu opened from the status bar. Legacy hashes alias (shop->radio, inventory->inv, scavenge->radio, stats->stat, settings->sys). `ctx.uplink.request(id)` navigates to RADIO and runs the handshake.
+- `public/js/core/` — `events`, `state` (initial state + store), `clock` (fixed-step), `save` (versioned envelope), `lifecycle` (visibility glue), `rng` (seeded mulberry32, state in `state.rng.s`), `log`, `inventory` (stash helpers + scrap), `shop` (stock/price/unstock/upgrades/offers actions), `scavenge` (startRun + stepScavenge), `customers` (arrivals, buyer decisions, seller offers), `sim` (`simulate(state, dt)` runs the systems per tick), `uplink` (connect/disconnect/status/listNetworks), `movement` (DEFAULT_PLAYER, canEnter, travelCost (0, extension point), playerLocation, enterSpine/exitSpine/moveTo), `migrations` (schema migrations map)
+- `public/js/data/` — `items`, `customers` (archetypes), `scavenge` (run tiers), `balance` (all tunables), `locations` (megastructure locations + destination ids), `map` (grid, sectors, corridors), `spines` (physical Spines + access points, CORRIDOR_INFO), `facilities` (FACILITY_TYPES: shape + abbr + interaction), `interiors/{index,<spineId>}` (interior = sector rect x scale: halls, rooms, doors, gates, facilities, links)
+- `public/js/ui/` — `dom` (h helper), `router` (hash tabs + legacy aliases), `toast`, `format`, `live` (signature-based region rendering), `sheet` (bottom sheet), `stocksheet` (list-item/price sheet), `prefs` (UI prefs in `t2m.prefs`, CRT toggle), `uplink/registry` (`registerDestination`), `uplink/handshake` (UI-only ~1.2 s sequence), `destinations/{scavenge,shop}` (RADIO bodies), `map/{viewport,gestures,mapview,interior,transition}` + `views/map`, `facilities/card` (`renderFacilityCard(container, facilityId, ctx)`, handlers keyed by FACILITY_TYPES[type].interaction), `views/*` (`{id,label,icon,render(container,ctx)}`; render may return a cleanup fn). Tabs: STAT, INV, DATA, MAP, RADIO; `#/sys` is a menu opened from the status bar. Legacy hashes alias (shop->radio, inventory->inv, scavenge->radio, stats->stat, settings->sys). Routing: first hash segment = view id, `ctx.routeParam()` = remainder (`#/map` megastructure, `#/map/<spineId>` interior). `ctx.uplink.request(id)` navigates to RADIO and runs the handshake.
 - `scripts/` — `serve.mjs`, `screenshots.mjs`, `make-icons.mjs`, `pw.mjs` (Playwright loader), `balance.mjs` (headless 10-minute bot sim)
 - `tests/` — `node:test` unit tests for core (`game.test.js` M1 rules + SHELL coverage, `uplink.test.js` uplink/codex/migrations 2->3 with fixtures in `tests/fixtures/`, `map.test.js` viewport)
 - `docs/` — `M1-SPEC.md`, `DECISIONS.md`, `TESTING.md`
 
-## State shape (schema 3)
-`meta, time{ticks,playTimeMs}, economy{credits,lifetimeEarned,lifetimeSpent}, inventory{capacity,stacks[{itemId,qty}]}, shop{reputation,shelves[null|{itemId,qty,price}]}, scavenge{active|null}, customers{nextArrivalMs,offers[],nextOfferId}, upgrades{shelf,stash}, uplink{active,lastId,connections}, world{discovered[]}, codex{items{[id]:{firstSeenMs,found}}}, stats{...}, rng{s}, log[]`. Migrations 1->2 and 2->3 live in `core/migrations.js`. Before a migrated save is first written, the raw old envelope is kept at `t2m.save.pre-v3`. UI calls `shop.shelves` "listings".
+## State shape (schema 4)
+`meta, time{ticks,playTimeMs}, economy{credits,lifetimeEarned,lifetimeSpent}, inventory{capacity,stacks[{itemId,qty}]}, shop{reputation,shelves[null|{itemId,qty,price}]}, scavenge{active|null}, customers{nextArrivalMs,offers[],nextOfferId}, upgrades{shelf,stash}, uplink{active,lastId,connections}, world{discovered[]}, player{area:'macro'|<spineId>, node}, codex{items{[id]:{firstSeenMs,found}}}, stats{...}, rng{s}, log[]`. Migrations 1->2, 2->3 and 3->4 live in `core/migrations.js`. Before a migrated save is first written, the raw old envelope is kept at `t2m.save.pre-v<SAVE_SCHEMA>` (now `pre-v4`). UI calls `shop.shelves` "listings".
 
 ## Conventions
 - Core stays DOM-free so it runs under `node --test`.
@@ -32,6 +32,8 @@ An original mobile-first management/shop game inside a megastructure, played thr
 - Views must not rebuild DOM per tick: use `ui/live.js` regions (signature -> rebuild, `patch` for volatile values).
 - Tunables live in `data/balance.js`; re-run `node scripts/balance.mjs` after changing economy data.
 - New destination = entry in `data/locations.js` (with `destination: '<id>'`) + a module calling `registerDestination({id, render})` imported by `views/radio.js`. The uplink gates interaction only; `simulate()` always runs every system.
+- New Spine = entry in `data/spines.js` (sector + access points) + `data/interiors/<id>.js` + register in `data/interiors/index.js`. Physical IDs (MS-1, MS1-GW) are separate from Uplink IDs (SN-01, SZ-03). New facility type = `data/facilities.js` + a handler in `ui/facilities/card.js`.
+- Landscape-first: phones are used in landscape (left rail, compact status bar via `(orientation: landscape) and (max-height: 540px)`); touch phones in portrait see the full-screen rotate overlay (`#rotate`, CSS-only visibility). Manifest `orientation: landscape`; orientation lock is attempted on the first gesture when installed. Verify new UI at 800x360 and 915x412.
 - Every new `.js`/`.css` file under `public/` must be added to the SW `SHELL` (a test enforces it).
 - Bump the version in `config.js` and `sw.js` (VERSION) together when shipping; add new files to the SW `SHELL` list.
 
@@ -56,4 +58,5 @@ The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and 
 - M0 Foundation & playable shell: approved by user after real-device test (2026-12-12)
 - M1 The Shop Comes Alive: complete (v0.2.0)
 - M1.1 Terminal & Uplink: approved by user 2026-12-13, merged to main (v0.3.0)
+- Mod0004 Spine Access & Interiors: implemented + verified on claude/mod0004-spine-access, pending user review (v0.4.0); see ModReport0004.md
 - M2: not started — requires user approval

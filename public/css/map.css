@@ -86,7 +86,7 @@
 .map__btn:active { background: rgba(57, 255, 106, .18); }
 .map__btn-txt { font-size: 10px; letter-spacing: .1em; margin-left: 4px; display: none; }
 .map__btn--reset { font-size: 18px; }
-@media (min-width: 900px) { .map__btn-txt { display: inline; } .map__btn--reset { min-width: 44px; } }
+@media (min-width: 900px) and (min-height: 541px) { .map__btn-txt { display: inline; } .map__btn--reset { min-width: 44px; } }
 
 /* info card */
 .mapview__card {
@@ -120,7 +120,7 @@
 .mapcard__connected { font-size: 13px; letter-spacing: .14em; color: #eaffef; text-shadow: var(--m-glow); }
 .mapcard__empty p { margin: 4px 0 0; color: #6fbf85; font-size: 13px; }
 
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 541px) {
   .mapcard__kv { grid-template-columns: auto 1fr; gap: 2px 14px; }
   .mapview__card { position: static; display: block; flex: 0 0 320px; width: 320px; max-height: none; border: 0; border-left: 1px solid var(--m-dim); box-shadow: none; padding: 16px; background: #030803; }
   .mapview[data-has-selection="false"] .mapview__card { display: block; }
@@ -133,4 +133,105 @@
 .map__legend { display: none; }
 .map__tl.is-key .map__legend { display: flex; }
 .map__btn--key { font-size: 11px; letter-spacing: .08em; }
-@media (min-width: 900px) { .map__legend { display: flex; } .map__btn--key { display: none; } }
+@media (min-width: 900px) and (min-height: 541px) { .map__legend { display: flex; } .map__btn--key { display: none; } }
+
+/* ===== Mod0004: layers, selection, access markers, player, interior ===== */
+.mapview__layer { position: absolute; inset: 0; overflow: hidden; }
+.mapview.is-busy .mapview__layer { pointer-events: none; }
+
+/* region / corridor selection: full-shape highlight + label chip */
+.map__hl { pointer-events: none; vector-effect: non-scaling-stroke; }
+.map__hl--region { fill: rgba(57, 255, 106, .10); stroke: var(--m-fg); stroke-width: 2.5; filter: drop-shadow(0 0 5px rgba(57, 255, 106, .75)); }
+.map__hl--corridor { stroke: #8dffab; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(57, 255, 106, .85)); }
+.map__selchip {
+  position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap;
+  font-size: 11px; letter-spacing: .08em; padding: 3px 8px; line-height: 1.3;
+  background: rgba(3, 8, 4, .92); border: 1px solid var(--m-fg); color: var(--m-fg); text-shadow: var(--m-glow);
+}
+
+/* access markers: bracket glyph + inward tick (distinct from the filled-square Uplink markers) */
+.map__access { cursor: pointer; }
+.map__access-glyph { stroke: var(--m-fg); stroke-width: 1.8; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(57, 255, 106, .6)); }
+.map__access-tick { stroke: var(--m-fg); stroke-width: 1.6; opacity: .8; }
+.map__access-dot { fill: var(--m-fg); }
+.map__access-label { font-size: 9px; letter-spacing: .08em; fill: var(--m-fg); paint-order: stroke; stroke: #030603; stroke-width: 3px; }
+.map__access.is-selected .map__access-glyph { stroke: #eaffef; }
+.map__access[data-status="sealed"] .map__access-glyph, .map__access[data-status="sealed"] .map__access-tick { stroke: var(--m-amber); filter: none; }
+
+/* player marker: chevron + crosshair, always the top-most overlay node */
+.map__player { pointer-events: none; }
+.map__player-ring { fill: none; stroke: #eaffef; stroke-width: 1.2; opacity: .8; }
+.map__player-glyph { fill: #eaffef; stroke: #030603; stroke-width: 1; filter: drop-shadow(0 0 4px rgba(234, 255, 239, .85)); }
+.map__player-cross { stroke: #eaffef; stroke-width: 1.4; }
+.map__player-label { font-size: 10px; letter-spacing: .08em; fill: #eaffef; paint-order: stroke; stroke: #030603; stroke-width: 3px; font-weight: 700; }
+
+/* compact cards (access confirmation, facility, gate) */
+.mapview__compact {
+  position: absolute; right: 8px; bottom: 8px; z-index: 4; width: min(340px, calc(100% - 16px)); max-height: calc(100% - 72px); overflow: auto;
+  background: rgba(3, 8, 4, .98); border: 1px solid var(--m-dim); box-shadow: 0 0 14px rgba(57, 255, 106, .14);
+  padding: 8px 12px 10px; font-size: 13px; line-height: 1.35; color: #bff5cc; overscroll-behavior: contain;
+}
+.mapview__compact[hidden] { display: none; }
+.mapview__compact .mapcard__name { font-size: 15px; margin-bottom: 2px; }
+.mapview__compact .mapcard__close { margin: -6px -8px 0 0; }
+.mapview__compact .mapcard__desc { margin: 0 0 8px; font-size: 12px; }
+.mapcard__dest { font-size: 12px; letter-spacing: .08em; color: #7fd694; margin: 0 0 6px; }
+.mapcard__kv--compact { grid-template-columns: auto 1fr auto 1fr; margin-bottom: 8px; }
+.mapcard__reason--dim { color: #5fb878; }
+.mapcard__facility { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--m-line); }
+.mapcard__facility:empty { display: none; }
+
+/* interior */
+.int__floor { fill: #040a05; }
+.int__grid { opacity: .5; }
+.int__hall { fill: rgba(31, 158, 70, .14); stroke: #1f9e46; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 5 3; }
+.int__room { fill: rgba(31, 158, 70, .04); stroke: var(--m-dim); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.int__door { fill: rgba(57, 255, 106, .45); stroke: none; }
+.int__sil { fill: none; stroke: var(--m-fg); stroke-width: 3.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px rgba(57, 255, 106, .5)); pointer-events: none; }
+.int__gapcut { stroke: #040a05; stroke-width: 7; vector-effect: non-scaling-stroke; }
+.int__label { font-size: 10px; letter-spacing: .1em; fill: #1f9e46; pointer-events: none; }
+.int__label--hall { fill: #2bb454; font-size: 9px; opacity: .85; }
+.int__gate { cursor: pointer; }
+.int__gate-glyph { stroke: var(--m-fg); stroke-width: 2; stroke-linecap: square; }
+.int__gate-dot { fill: var(--m-fg); }
+.int__gate-label { font-size: 10px; letter-spacing: .08em; fill: var(--m-fg); paint-order: stroke; stroke: #040a05; stroke-width: 3px; }
+.int__gate.is-selected .int__gate-glyph { stroke: #eaffef; }
+.int__gate.is-here .int__gate-glyph { stroke: #eaffef; stroke-width: 2.6; }
+.int__fac { cursor: pointer; }
+.int__shape { fill: #030a05; stroke: var(--m-fg); stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(57, 255, 106, .45)); }
+.int__abbr { font-size: 10px; font-weight: 700; letter-spacing: .02em; fill: var(--m-fg); }
+.int__code { font-size: 10px; letter-spacing: .08em; fill: #7fd694; paint-order: stroke; stroke: #040a05; stroke-width: 3px; }
+.int__fac.is-here .int__shape { fill: rgba(57, 255, 106, .28); }
+.int__fac.is-selected .int__shape { stroke: #eaffef; stroke-width: 2.2; }
+.int__fac.is-selected .int__code { fill: #eaffef; }
+
+.int__bar { position: absolute; left: 8px; top: 8px; right: 68px; z-index: 2; display: flex; align-items: center; gap: 8px; pointer-events: none; min-width: 0; }
+.int__back {
+  flex: 0 0 auto; min-height: 44px; padding: 0 12px; pointer-events: auto; font: inherit; font-size: 12px; letter-spacing: .1em; cursor: pointer;
+  color: var(--m-fg); background: rgba(3, 6, 3, .88); border: 1px solid var(--m-dim); text-shadow: var(--m-glow); touch-action: manipulation; white-space: nowrap;
+}
+.int__back:active { background: rgba(57, 255, 106, .18); }
+.int__strip {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; letter-spacing: .08em;
+  padding: 4px 8px; background: rgba(3, 6, 3, .78); border: 1px solid var(--m-line); color: var(--m-fg); text-shadow: var(--m-glow);
+}
+.int__controls { top: 8px; }
+
+/* landscape phones: cards sit bottom-right (<= 40% width), controls become a top row */
+@media (orientation: landscape) and (max-height: 540px) {
+  .map__controls { flex-direction: row; top: 8px; right: 8px; }
+  .map__tl { top: 14px; max-width: calc(100% - 220px); }
+  .int__bar { right: 160px; }
+  .mapview { min-height: 0; }
+  .mapview__card {
+    position: absolute; left: auto; right: 8px; bottom: 8px; top: auto; flex: none; width: min(320px, 38%); max-height: calc(100% - 64px);
+    border: 1px solid var(--m-dim); box-shadow: 0 0 14px rgba(57, 255, 106, .12); padding: 8px 10px 10px; font-size: 12px; background: rgba(3, 8, 4, .95);
+  }
+  .mapview[data-has-selection="false"] .mapview__card { display: none; }
+  .mapview[data-has-selection="true"] .mapview__card { display: block; }
+  .mapview__card .mapcard__kv { grid-template-columns: auto 1fr auto 1fr; font-size: 12px; }
+  .mapview__card .mapcard__name { font-size: 15px; }
+  .mapview__compact { width: min(320px, 38%); max-height: calc(100% - 64px); padding: 6px 10px 8px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .mapview__layer { transition: none !important; } }
+.mapview__compact[data-side="left"] { right: auto; left: 8px; }
