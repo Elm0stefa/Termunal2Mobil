@@ -36,5 +36,5 @@ export function stepScavenge(state, dtMs, { rng, fx = [] }) {
   let text = `${run.name} done: +${got} item${got === 1 ? '' : 's'}${names.length ? ' (' + names.join(', ') + ')' : ''}`;
   if (lost) text += `, ${lost} left behind (stash full)`;
   pushLog(state, 'scavenge', text);
-  fx.push({ type: 'scavenge', text: `+${got} item${got === 1 ? '' : 's'}` + (lost ? `, ${lost} lost: stash full` : ''), kind: lost ? 'warn' : 'info' });
+  fx.push({ type: 'scavenge', text: `Recovered +${got} item${got === 1 ? '' : 's'} → INV` + (lost ? `, ${lost} lost: stash full` : ''), kind: lost ? 'warn' : 'info' });
 }

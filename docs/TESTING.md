@@ -1,40 +1,46 @@
-# Phone test checklist (M1, v0.2.0)
+# Phone test checklist (M1.1, v0.3.0)
 
-Open the deployed URL in Chrome on Android. If you had the old version installed, close and reopen the app once (or Settings -> Check for update). Your old M0 save upgrades automatically.
+Open the deployed URL in Chrome on Android. Close and reopen the app once (or SYS -> Check for update) to get 0.3.0. Your 0.2.0 save upgrades automatically (a raw copy is kept as `t2m.save.pre-v3`).
 
-## Basics (from M0)
-1. Page loads; header shows TERMINAL 2 MOBIL, credits, RUNNING. Install via Add to Home screen; it opens full screen.
-2. Tabs: Shop, Stash, Scavenge, Stats, Settings. Every tab fits the screen, tab bar visible, no sideways scroll.
-3. Switch to another app for ~10 s, return: play time (Stats) did NOT jump; header showed PAUSED while away. Scavenge runs and customers also paused.
-4. Close the app fully and reopen: credits, stash, shelves, upgrades persisted.
-5. Settings -> Export save downloads a file; Copy to clipboard works; Reset save (tap twice) restores defaults; Import from file / pasted text restores state; garbage text shows a readable error.
-6. Airplane mode: close and reopen the app; it still opens and plays.
-7. Desktop (>= 900px): sidebar replaces the bottom tab bar.
+## Navigation
+1. Bottom tabs read STAT, INV, DATA, MAP, RADIO; the status bar shows T2M-OS, LINK, credits, RUN and SYS. Everything fits 360-412px wide, no sideways scroll, tabs and SYS are easy to tap.
+2. Tap SYS: the system menu opens; BACK returns. Old links such as `/#/shop` land on RADIO.
+3. Desktop (>= 900px): left rail replaces the tab bar; MAP uses the whole area.
 
-## Scavenge
-8. Scavenge tab: tap Quick Sweep (free). A progress bar and seconds counter run; Start buttons are disabled meanwhile.
-9. When it finishes a toast says "+N items" and the items appear in Stash.
-10. Try Deep Sweep (fee is charged at start) and Risky Dive. With a full stash the run refuses to start; overflow loot is reported if the stash fills mid-run.
+## Map
+4. MAP: drag pans, two-finger pinch zooms, double-tap zooms in, + / - / RECENTER buttons work, the page itself never scrolls or bounces.
+5. Tap SN-01 / SZ-03: info card shows; tap PW-12: ESTABLISH UPLINK is disabled with a reason; unknown signals show as `?`. Tap empty space or the X to deselect.
 
-## Stash, stocking and pricing
-11. Stash tab: capacity meter matches the item total; each stack shows name (rarity colour), category, qty, base value.
-12. Tap Stock on a stack: bottom sheet opens. Try the quantity -, +, All buttons; the -10% / +10% buttons; the x0.8 / x1 / x1.25 / x1.5 presets; typing a price in the numeric field (number keyboard appears). The sheet stays usable while the game runs. Tap outside or Cancel closes it. Confirm stocks the shelf.
-13. Shop tab: the shelf shows item, qty, price and % of base value. Price reopens the sheet to change price (or add more); Unstock returns items to the stash (refuses if the stash is full).
+## Uplink
+6. Select SN-01 on the map, ESTABLISH UPLINK: RADIO opens, handshake lines play (~1 s), LINK: SN-01 shows in the status bar. Tap during the handshake (or SKIP) to finish instantly.
+7. RADIO with no link lists networks with CONNECT buttons (PW-12 disabled: NO ROUTE). DISCONNECT returns to the directory; SWITCH lets you connect to another network.
+8. Close and reopen the app: the link is still established.
 
-## Watching sales
-14. Customers arrive every ~10 s. The Activity feed shows sales ("bought ... for") and misses ("prices too high", "empty shelves"). Credits pulse in the header on each change.
-15. Price too high costs reputation; sales raise it. Leave shelves empty: customers leave without a rep penalty. Higher reputation means faster arrivals.
+## Scavenge Zone (SZ-03)
+9. Connect to SZ-03, dispatch Quick Sweep (free). Progress bar and telemetry run; dispatch buttons disable. Leaving RADIO does not stop the run. A toast says `Recovered +N -> INV` and items appear in INV and in DATA.
 
-## Walk-in offers
-16. Sometimes a Seller appears under Walk-in offers with a countdown. Accept buys the item into your stash (needs credits and space); Decline removes it; it expires after ~25 s of play.
+## Shop Network (SN-01)
+10. In INV, with no SN-01 link, items show a hint instead of a List item button; Scrap still works. Connect to SN-01: List item opens the sheet (quantity, price, presets); the listing appears under Listings with its price and % of base.
+11. Clients arrive about every 10 s; Client traffic shows `CLIENT <name> bought ... / dropped`. Credits rise on sales. Listings stay active even while you are linked elsewhere.
+12. Incoming offers: Accept buys into INV (needs credits and space), Decline removes, they expire after ~25 s. RADIO shows a small dot while offers are pending.
+13. Upgrades: +1 listing slot and +10 stash buy and disable at max / when unaffordable.
 
-## Scrap and upgrades
-17. Stash -> Scrap 1 / Scrap all pays 40% of base value immediately.
-18. Shop -> Upgrades: +1 shelf slot (250, doubling) and +10 stash (200, doubling). Buttons disable when you cannot afford them or at max.
-19. Stats tab shows items sold, customers served/lost, reputation, lifetime earned/spent, runs completed.
+## DATA and STAT
+14. DATA: KNOWN n/15, category chips filter, undiscovered items read UNKNOWN SIGNATURE, found items show first seen and total found; LOCATIONS lists SZ-03, SN-01, PW-12.
+15. STAT: credits, reputation, financials, progression (slots, stash, upgrades), operations (run, listings, offers, link), counters.
+
+## SYS
+16. Export save downloads a file; Copy to clipboard; Import from file / pasted text restores state; garbage shows an error; Reset (tap twice) restores defaults.
+17. CRT effects toggle removes scanlines/vignette/glow and stays off after reload.
+
+## Retained from M0 / M1
+18. Switch to another app for ~10 s and return: play time did not jump; status bar showed HALT while away; runs and clients paused.
+19. Close and fully reopen: credits, stash, listings, upgrades, uplink, codex persisted.
+20. Airplane mode: the app still opens and plays.
+21. Save carried over from 0.2.0: credits, stash, listings and upgrades match what you had; DATA already lists the items you held.
 
 ## Report back
-Device + Android/Chrome version, which step numbers failed, what you saw (screenshot if possible), and whether the issue is repeatable. Also note whether the pacing feels right (too slow / too fast to earn the first upgrade).
+Device + Android/Chrome version, failing step numbers, screenshots if possible, and whether the handshake / map gestures feel right.
 
 ## Where to test
 https://terminal2mobil.aouraghmostefa90.workers.dev (production build from `main`).

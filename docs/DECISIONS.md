@@ -21,3 +21,24 @@ Player-driven rules are actions `(state,args,{rng}) -> {ok,...}|{ok:false,error}
 
 ## D11 — Signature-based view rendering
 The store emits `state:changed` ten times a second. Views are split into regions; each rebuilds its DOM only when a cheap signature of its slice changes, and volatile values (progress bars, countdowns, credits, button enabled state) are patched in place. This keeps taps and focused inputs working while the clock runs. The stock sheet lives outside the views and holds its own local state.
+
+## D12 — Uplink gates interaction, not simulation
+`simulate()` runs every system regardless of connection (customers, offers, scavenge runs). Being linked only decides which destination you can operate in RADIO (and INV listing needs SN-01). Balance is unchanged from M1; there is still no offline progression.
+
+## D13 — Destination registry
+A location in `data/locations.js` names a `destination` id; `ui/uplink/registry.js` maps ids to render modules. Adding a destination = data entry + `registerDestination`, no router/shell changes. Scavenge Zone and Shop Network bodies were moved out of the old views, not duplicated.
+
+## D14 — SVG map with a pure viewport
+The map is one inline SVG whose world group is transformed by a DOM-free viewport (zoom/pan clamping, unit-tested). Pointer Events drive pan/pinch/wheel; no per-frame DOM rebuilds.
+
+## D15 — Schema 3 + pre-migration backup
+Schema 3 adds `uplink`, `world`, `codex`. Migration 2->3 never touches existing values and seeds the codex from stash + listings. The first time a migrated save is loaded, the raw old envelope is kept under `t2m.save.pre-v3`. Real 0.1.0 and 0.2.0 exports are committed as test fixtures.
+
+## D16 — CRT effects are a UI preference
+Scanlines/vignette/glow are a CSS overlay toggled by `crt-off` on `<html>`, stored in `localStorage t2m.prefs` (not in the save). Handshake flicker is brief and disabled under `prefers-reduced-motion`.
+
+## D17 — Map home view and touch reach (lead review)
+`reset()` centres on the midpoint of reachable destinations and zooms toward "cover" (capped at 1.7× fit) so phones show both destinations without empty space; max zoom is 4× fit (8× showed nothing recognisable). Fit zoom keeps a 60px pad so markers never sit under the overlay controls; the legend collapses behind a KEY button on phones. A faint outer grid continues past the charted area.
+
+## D18 — Recovery copies are never overwritten
+If a stored save cannot be parsed or migrated, `load()` keeps the raw original under `t2m.save.corrupt` (or `.corrupt.2`, `.3`, … if an earlier, different copy exists) and never rewrites the main key itself. Together with `.pre-v3` this means a failed migration cannot destroy progress.

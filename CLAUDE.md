@@ -1,6 +1,6 @@
 # Terminal 2 Mobil — project guide
 
-An original mobile-first management/shop game with a dark minimalist cyberpunk UI, delivered as an installable PWA.
+An original mobile-first management/shop game inside a megastructure, played through a phosphor-green terminal UI (T2M-OS) with a map and an Uplink to remote locations. Delivered as an installable PWA.
 
 ## Hard constraints
 - Framework-free: HTML, CSS, vanilla JS ES modules. No build step. No runtime dependencies. `package.json` only holds scripts.
@@ -11,18 +11,18 @@ An original mobile-first management/shop game with a dark minimalist cyberpunk U
 
 ## Module map
 - `public/index.html`, `manifest.webmanifest`, `sw.js`, `_headers`, `icons/`
-- `public/css/` tokens (variables), base, layout, components
-- `public/js/config.js` — GAME_VERSION, SAVE_SCHEMA (2), TICK_MS, AUTOSAVE_MS, SAVE_KEY
+- `public/css/` tokens (variables), base (incl. CRT layer), layout (status bar, tab bar/rail, `main--full`), components, map (Agent A)
+- `public/js/config.js` — GAME_VERSION, SAVE_SCHEMA (3), TICK_MS, AUTOSAVE_MS, SAVE_KEY
 - `public/js/main.js` — bootstrap (load/new game, clock, lifecycle, UI, SW registration), `ctx.act(fn,args)`, `window.__t2m` debug aid (`store`, `act`, `simulate(ms)`)
-- `public/js/core/` — `events`, `state` (initial state + store), `clock` (fixed-step), `save` (versioned envelope), `lifecycle` (visibility glue), `rng` (seeded mulberry32, state in `state.rng.s`), `log`, `inventory` (stash helpers + scrap), `shop` (stock/price/unstock/upgrades/offers actions), `scavenge` (startRun + stepScavenge), `customers` (arrivals, buyer decisions, seller offers), `sim` (`simulate(state, dt)` runs the systems per tick), `migrations` (schema migrations map)
-- `public/js/data/` — `items`, `customers` (archetypes), `scavenge` (run tiers), `balance` (all tunables)
-- `public/js/ui/` — `dom` (h helper), `router` (hash tabs), `toast`, `format`, `live` (signature-based region rendering), `sheet` (bottom sheet), `stocksheet` (stock/price sheet), `views/*` (`{id,label,icon,render(container,ctx)}`; render may return a cleanup fn). Tabs: shop, inventory (Stash), scavenge, stats, settings
+- `public/js/core/` — `events`, `state` (initial state + store), `clock` (fixed-step), `save` (versioned envelope), `lifecycle` (visibility glue), `rng` (seeded mulberry32, state in `state.rng.s`), `log`, `inventory` (stash helpers + scrap), `shop` (stock/price/unstock/upgrades/offers actions), `scavenge` (startRun + stepScavenge), `customers` (arrivals, buyer decisions, seller offers), `sim` (`simulate(state, dt)` runs the systems per tick), `uplink` (connect/disconnect/status/listNetworks), `migrations` (schema migrations map)
+- `public/js/data/` — `items`, `customers` (archetypes), `scavenge` (run tiers), `balance` (all tunables), `locations` (megastructure locations + destination ids), `map` (grid, sectors, corridors)
+- `public/js/ui/` — `dom` (h helper), `router` (hash tabs + legacy aliases), `toast`, `format`, `live` (signature-based region rendering), `sheet` (bottom sheet), `stocksheet` (list-item/price sheet), `prefs` (UI prefs in `t2m.prefs`, CRT toggle), `uplink/registry` (`registerDestination`), `uplink/handshake` (UI-only ~1.2 s sequence), `destinations/{scavenge,shop}` (RADIO bodies), `map/{viewport,mapview}` + `views/map` (Agent A), `views/*` (`{id,label,icon,render(container,ctx)}`; render may return a cleanup fn). Tabs: STAT, INV, DATA, MAP, RADIO; `#/sys` is a menu opened from the status bar. Legacy hashes alias (shop->radio, inventory->inv, scavenge->radio, stats->stat, settings->sys). `ctx.uplink.request(id)` navigates to RADIO and runs the handshake.
 - `scripts/` — `serve.mjs`, `screenshots.mjs`, `make-icons.mjs`, `pw.mjs` (Playwright loader), `balance.mjs` (headless 10-minute bot sim)
-- `tests/` — `node:test` unit tests for core (`game.test.js` covers M1 rules, migration, SHELL coverage)
+- `tests/` — `node:test` unit tests for core (`game.test.js` M1 rules + SHELL coverage, `uplink.test.js` uplink/codex/migrations 2->3 with fixtures in `tests/fixtures/`, `map.test.js` viewport)
 - `docs/` — `M1-SPEC.md`, `DECISIONS.md`, `TESTING.md`
 
-## State shape (schema 2)
-`meta, time{ticks,playTimeMs}, economy{credits,lifetimeEarned,lifetimeSpent}, inventory{capacity,stacks[{itemId,qty}]}, shop{reputation,shelves[null|{itemId,qty,price}]}, scavenge{active|null}, customers{nextArrivalMs,offers[],nextOfferId}, upgrades{shelf,stash}, stats{...}, rng{s}, log[]`. Migration 1->2 lives in `core/migrations.js`.
+## State shape (schema 3)
+`meta, time{ticks,playTimeMs}, economy{credits,lifetimeEarned,lifetimeSpent}, inventory{capacity,stacks[{itemId,qty}]}, shop{reputation,shelves[null|{itemId,qty,price}]}, scavenge{active|null}, customers{nextArrivalMs,offers[],nextOfferId}, upgrades{shelf,stash}, uplink{active,lastId,connections}, world{discovered[]}, codex{items{[id]:{firstSeenMs,found}}}, stats{...}, rng{s}, log[]`. Migrations 1->2 and 2->3 live in `core/migrations.js`. Before a migrated save is first written, the raw old envelope is kept at `t2m.save.pre-v3`. UI calls `shop.shelves` "listings".
 
 ## Conventions
 - Core stays DOM-free so it runs under `node --test`.
@@ -31,6 +31,7 @@ An original mobile-first management/shop game with a dark minimalist cyberpunk U
 - Game rules = actions `(state,args,{rng}) -> {ok}|{ok:false,error}` (mutate only on success) and systems `(state,dt,{rng,fx})`; UI runs actions via `ctx.act`. All randomness goes through the seeded rng in state.
 - Views must not rebuild DOM per tick: use `ui/live.js` regions (signature -> rebuild, `patch` for volatile values).
 - Tunables live in `data/balance.js`; re-run `node scripts/balance.mjs` after changing economy data.
+- New destination = entry in `data/locations.js` (with `destination: '<id>'`) + a module calling `registerDestination({id, render})` imported by `views/radio.js`. The uplink gates interaction only; `simulate()` always runs every system.
 - Every new `.js`/`.css` file under `public/` must be added to the SW `SHELL` (a test enforces it).
 - Bump the version in `config.js` and `sw.js` (VERSION) together when shipping; add new files to the SW `SHELL` list.
 
@@ -53,5 +54,6 @@ The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and 
 
 ## Milestones
 - M0 Foundation & playable shell: approved by user after real-device test (2026-12-12)
-- M1 The Shop Comes Alive: deployed and verified live (v0.2.0); awaiting user phone test
+- M1 The Shop Comes Alive: complete (v0.2.0)
+- M1.1 Terminal & Uplink: implemented on dev branch, pending user review (v0.3.0)
 - M2: not started — requires user approval

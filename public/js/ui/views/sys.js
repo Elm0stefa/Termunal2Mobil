@@ -2,10 +2,11 @@ import { h } from '../dom.js';
 import { toast } from '../toast.js';
 import { stamp } from '../format.js';
 import { GAME_VERSION } from '../../config.js';
+import { loadPrefs, setCrt } from '../prefs.js';
 
 export default {
-  id: 'settings',
-  label: 'Settings',
+  id: 'sys',
+  label: 'SYS',
   icon: '⚙',
   render(container, ctx) {
     const { saves, store } = ctx;
@@ -68,7 +69,17 @@ export default {
       try { await reg.update(); toast('Checked for update'); } catch { toast('Update check failed', 'warn'); }
     } }, 'Check for update');
 
+    const crtBtn = h('button', { class: 'btn', type: 'button', id: 'crt-toggle', 'aria-pressed': 'true' });
+    const syncCrt = () => { const on = loadPrefs().crt; crtBtn.textContent = on ? 'ON' : 'OFF'; crtBtn.setAttribute('aria-pressed', String(on)); crtBtn.classList.toggle('btn--primary', on); };
+    crtBtn.addEventListener('click', () => { setCrt(!loadPrefs().crt); syncCrt(); });
+    syncCrt();
+
     container.append(
+      h('div', { class: 'page-title' }, h('span', {}, 'SYSTEM'), h('a', { href: '#/stat', id: 'sys-back' }, '◂ BACK')),
+      h('section', { class: 'panel' },
+        h('header', { class: 'panel__head' }, h('span', { class: 'panel__title' }, 'Display')),
+        h('div', { class: 'toggle' }, h('span', {}, 'CRT effects (scanlines, vignette, glow)'), crtBtn),
+        h('p', { class: 'hint' }, 'Interface preference, stored on this device only. Handshake flicker also stops under reduced-motion.')),
       h('section', { class: 'panel' },
         h('header', { class: 'panel__head' }, h('span', { class: 'panel__title' }, 'Save data')),
         h('div', { class: 'row' },

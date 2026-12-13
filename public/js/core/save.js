@@ -37,6 +37,17 @@ export function createSaveManager({ storage, key = 't2m.save', schema, gameVersi
     return validate(parsed);
   }
 
+  // Before a migrated save is written for the first time, keep the raw old envelope under key + '.pre-v<schema>'.
+  function keepPreMigration(raw) {
+    try {
+      const old = JSON.parse(raw);
+      if (old.schema < schema) {
+        const k = `${key}.pre-v${schema}`;
+        if (storage.getItem(k) == null) storage.setItem(k, raw);
+      }
+    } catch { /* ignore */ }
+  }
+
   return {
     key,
     save(state) {
@@ -46,9 +57,16 @@ export function createSaveManager({ storage, key = 't2m.save', schema, gameVersi
       const raw = storage.getItem(key);
       if (raw === null || raw === undefined) return null;
       try {
-        return parse(raw);
+        const state = parse(raw);
+        keepPreMigration(raw);
+        return state;
       } catch (e) {
-        try { storage.setItem(key + '.corrupt', raw); } catch { /* ignore */ }
+        // Keep the unreadable/unmigratable original; never overwrite an earlier recovery copy.
+        try {
+          let k = key + '.corrupt';
+          for (let i = 2; storage.getItem(k) !== null && storage.getItem(k) !== raw; i++) k = `${key}.corrupt.${i}`;
+          storage.setItem(k, raw);
+        } catch { /* ignore */ }
         return null;
       }
     },

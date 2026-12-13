@@ -12,12 +12,23 @@ body {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none; user-select: none;
+  text-shadow: var(--glow);
 }
 textarea, input { -webkit-user-select: text; user-select: text; }
 button, a { touch-action: manipulation; font-family: inherit; }
 a { color: inherit; text-decoration: none; }
 h1, h2, p, dl, dd { margin: 0; }
-:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--c-amber); outline-offset: 2px; }
 .dim { color: var(--c-dim); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
+::selection { background: var(--c-dim); color: var(--c-bg); }
+
+/* CRT layer: faint scanlines + vignette. No continuous flicker. */
+.crt { position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 0, rgba(0, 0, 0, 0.06) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 3px);
+}
+html.crt-off .crt { display: none; }
+html.crt-off body, html.crt-off * { text-shadow: none !important; }

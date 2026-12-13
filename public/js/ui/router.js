@@ -1,8 +1,13 @@
 import { clear } from './dom.js';
-export function createRouter({ views, container, navs, ctx, defaultId }) {
+
+// Legacy hashes from <= 0.2.0 keep working.
+export const ALIASES = { shop: 'radio', inventory: 'inv', scavenge: 'radio', stats: 'stat', settings: 'sys' };
+
+export function createRouter({ views, container, navs, ctx, defaultId, aliases = ALIASES, onChange = () => {} }) {
   let current = null;
   function idFromHash() {
-    const id = location.hash.replace(/^#\/?/, '');
+    const raw = location.hash.replace(/^#\/?/, '');
+    const id = aliases[raw] || raw;
     return views.some((v) => v.id === id) ? id : defaultId;
   }
   function render() {
@@ -11,6 +16,7 @@ export function createRouter({ views, container, navs, ctx, defaultId }) {
     if (current && current.cleanup) current.cleanup();
     clear(container);
     container.scrollTop = 0;
+    onChange(id);
     const result = view.render(container, ctx);
     current = { id, cleanup: typeof result === 'function' ? result : null };
     for (const nav of navs) for (const a of nav.querySelectorAll('[data-view]')) {

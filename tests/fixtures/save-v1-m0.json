@@ -1,0 +1,23 @@
+{
+  "format": "t2m-save",
+  "schema": 1,
+  "gameVersion": "0.1.0",
+  "savedAt": "2026-12-13T00:57:54.274Z",
+  "state": {
+    "meta": {
+      "createdAt": "2026-12-13T00:57:50.896Z",
+      "version": "0.1.0"
+    },
+    "time": {
+      "ticks": 33,
+      "playTimeMs": 3300
+    },
+    "economy": {
+      "credits": 777
+    },
+    "inventory": {
+      "items": []
+    },
+    "flags": {}
+  }
+}

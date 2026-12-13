@@ -1,28 +1,40 @@
 :root {
-  --c-bg: #07090d;
-  --c-surface: #0d1218;
-  --c-surface-2: #141c25;
-  --c-border: #1f2b38;
-  --c-text: #d5e2ee;
-  --c-dim: #7a8b9b;
-  --c-accent: #19f0c3;
-  --c-accent-dim: #0c6b57;
-  --c-magenta: #ff2e88;
-  --c-warn: #ffb020;
-  --c-danger: #ff4d5e;
+  /* phosphor terminal palette */
+  --c-bg: #030603;
+  --c-surface: #061008;
+  --c-surface-2: #0a1a0e;
+  --c-border: #0d3b1c;
+  --c-line: #0d3b1c;
+  --c-text: #39ff6a;
+  --c-text-soft: #8fe9a5;
+  --c-dim: #1f9e46;
+  --c-green: #39ff6a;
+  --c-green-dim: #1f9e46;
+  --c-accent: #39ff6a;
+  --c-accent-dim: #1f9e46;
+  --c-amber: #ffb000;
+  --c-warn: #ffb000;
+  --c-red: #ff4a3d;
+  --c-danger: #ff4a3d;
+  --c-magenta: #ffb000;
+  --c-on-accent: #021105;
+  --glow: 0 0 4px rgba(57, 255, 106, 0.35);
+
+  --c-common: #1f9e46;
+  --c-uncommon: #39ff6a;
+  --c-rare: #ffb000;
 
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
-  --r-1: 3px; --r-2: 6px;
-  --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 1rem; --fs-lg: 1.25rem;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Roboto Mono", "DejaVu Sans Mono", monospace;
+  --r-1: 0; --r-2: 2px;
+  --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 0.9375rem; --fs-lg: 1.25rem;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
 
   --tap: 44px;
   --nav-h: 56px;
-  --hud-h: 52px;
-  --sidebar-w: 200px;
+  --hud-h: 48px;
+  --sidebar-w: 190px;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
 }
-:root { --c-rare: #ff2e88; --c-uncommon: #19f0c3; --c-common: #d5e2ee; }

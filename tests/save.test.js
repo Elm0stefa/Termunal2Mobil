@@ -4,7 +4,7 @@ import { createSaveManager } from '../public/js/core/save.js';
 import { createInitialState } from '../public/js/core/state.js';
 import { memoryStorage } from './helpers.js';
 
-const mgr = (storage, over = {}) => createSaveManager({ storage, key: 't2m.save', schema: 2, gameVersion: '0.2.0', ...over });
+const mgr = (storage, over = {}) => createSaveManager({ storage, key: 't2m.save', schema: 3, gameVersion: '0.3.0', ...over });
 
 test('save/load round-trip', () => {
   const st = memoryStorage(); const m = mgr(st);
@@ -12,7 +12,7 @@ test('save/load round-trip', () => {
   m.save(s);
   assert.deepEqual(m.load(), s);
   const env = JSON.parse(st.getItem('t2m.save'));
-  assert.equal(env.format, 't2m-save'); assert.equal(env.schema, 2); assert.equal(env.gameVersion, '0.2.0');
+  assert.equal(env.format, 't2m-save'); assert.equal(env.schema, 3); assert.equal(env.gameVersion, '0.3.0');
   assert.ok(!Number.isNaN(Date.parse(env.savedAt)));
 });
 
@@ -44,7 +44,7 @@ test('missing fields error', () => {
 
 test('newer schema rejected', () => {
   const m = mgr(memoryStorage());
-  assert.throws(() => m.importString(JSON.stringify({ format: 't2m-save', schema: 3, state: {} })), /newer version/);
+  assert.throws(() => m.importString(JSON.stringify({ format: 't2m-save', schema: 4, state: {} })), /newer version/);
 });
 
 test('migration path runs step by step', () => {
@@ -55,7 +55,7 @@ test('migration path runs step by step', () => {
 });
 
 test('missing migration step fails', () => {
-  const m = mgr(memoryStorage(), { schema: 2, migrations: {} });
+  const m = mgr(memoryStorage(), { schema: 3, migrations: {} });
   assert.throws(() => m.importString(JSON.stringify({ format: 't2m-save', schema: 1, state: {} })), /cannot be upgraded/);
 });
 
@@ -82,4 +82,14 @@ test('import keeps single backup slot', () => {
 test('clear removes save', () => {
   const st = memoryStorage(); const m = mgr(st); m.save(createInitialState()); m.clear();
   assert.equal(m.load(), null);
+});
+
+test('failed migration keeps the original save and never overwrites an earlier recovery copy', () => {
+  const v2 = JSON.stringify({ format: 't2m-save', schema: 2, gameVersion: '0.2.0', savedAt: new Date().toISOString(), state: { economy: { credits: 42 } } });
+  const st = memoryStorage({ 't2m.save': v2, 't2m.save.corrupt': 'older-incident' });
+  const boom = mgr(st, { migrations: { 2: () => { throw new Error('migration bug'); } } });
+  assert.equal(boom.load(), null);
+  assert.equal(st.getItem('t2m.save.corrupt'), 'older-incident');
+  assert.equal(st.getItem('t2m.save.corrupt.2'), v2);
+  assert.equal(st.getItem('t2m.save'), v2, 'load() itself never rewrites the main key');
 });

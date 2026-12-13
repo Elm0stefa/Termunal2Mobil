@@ -16,4 +16,22 @@ export function v1ToV2(old) {
     log: [],
   };
 }
-export const migrations = { 1: v1ToV2 };
+
+// 2 -> 3: add uplink/world/codex. Existing values are never touched; codex is seeded from stash + listings.
+export function v2ToV3(old) {
+  const now = (old.time && old.time.playTimeMs) || 0;
+  const items = {};
+  const seen = (itemId, qty) => {
+    if (!itemId || !(qty > 0)) return;
+    if (items[itemId]) items[itemId].found += qty; else items[itemId] = { firstSeenMs: now, found: qty };
+  };
+  for (const st of (old.inventory && old.inventory.stacks) || []) seen(st.itemId, st.qty);
+  for (const sh of (old.shop && old.shop.shelves) || []) if (sh) seen(sh.itemId, sh.qty);
+  return {
+    ...old,
+    uplink: old.uplink || { active: null, lastId: null, connections: 0 },
+    world: old.world || { discovered: [] },
+    codex: old.codex || { items },
+  };
+}
+export const migrations = { 1: v1ToV2, 2: v2ToV3 };

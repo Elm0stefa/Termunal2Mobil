@@ -2,7 +2,7 @@
 import { createEvents } from './events.js';
 import { BALANCE } from '../data/balance.js';
 
-export function createInitialState({ now = Date.now(), version = '0.2.0' } = {}) {
+export function createInitialState({ now = Date.now(), version = '0.3.0' } = {}) {
   return {
     meta: { createdAt: new Date(now).toISOString(), version },
     time: { ticks: 0, playTimeMs: 0 },
@@ -12,6 +12,9 @@ export function createInitialState({ now = Date.now(), version = '0.2.0' } = {})
     scavenge: { active: null },
     customers: { nextArrivalMs: BALANCE.START_ARRIVAL_MS, offers: [], nextOfferId: 1 },
     upgrades: { shelf: 0, stash: 0 },
+    uplink: { active: null, lastId: null, connections: 0 },
+    world: { discovered: [] },
+    codex: { items: {} },
     stats: { itemsSold: 0, customersServed: 0, customersLost: 0, itemsScavenged: 0, runsCompleted: 0, offersAccepted: 0 },
     rng: { s: (now >>> 0) || 1 },
     log: [],

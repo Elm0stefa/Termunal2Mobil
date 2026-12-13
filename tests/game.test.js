@@ -9,7 +9,7 @@ import { stockShelf, setPrice, unstock, buyUpgrade, upgradeCost, acceptOffer, de
 import { buyerVisit, stepCustomers, arrivalInterval } from '../public/js/core/customers.js';
 import { startRun } from '../public/js/core/scavenge.js';
 import { simulate } from '../public/js/core/sim.js';
-import { v1ToV2, migrations } from '../public/js/core/migrations.js';
+import { v1ToV2, v2ToV3, migrations } from '../public/js/core/migrations.js';
 import { createSaveManager } from '../public/js/core/save.js';
 import { ARCHETYPES } from '../public/js/data/customers.js';
 import { ITEMS } from '../public/js/data/items.js';
@@ -260,12 +260,12 @@ test('migration v1 -> v2 produces a full v2 state', () => {
   assert.deepEqual(s.inventory, { capacity: 20, stacks: [] });
   assert.equal(s.shop.shelves.length, 3);
   assert.equal(s.rng.s, Date.parse('2026-01-02T03:04:05.000Z') >>> 0);
-  assert.deepEqual(Object.keys(s).sort(), Object.keys(fresh()).sort());
+  assert.deepEqual(Object.keys(s).sort(), Object.keys(fresh()).filter((k) => !['uplink', 'world', 'codex'].includes(k)).sort());
 });
 
 test('a real v1 save string imports and loads, then runs', () => {
   const str = JSON.stringify({ format: 't2m-save', schema: 1, gameVersion: '0.1.0', savedAt: '2026-01-02T00:00:00.000Z', state: V1() });
-  const m = createSaveManager({ storage: memoryStorage({ 't2m.save': str }), schema: 2, gameVersion: '0.2.0', migrations });
+  const m = createSaveManager({ storage: memoryStorage({ 't2m.save': str }), schema: 3, gameVersion: '0.3.0', migrations });
   const loaded = m.load();
   assert.ok(loaded); assert.equal(loaded.economy.credits, 321);
   assert.equal(m.importString(str).shop.reputation, 10);
@@ -277,7 +277,7 @@ test('mid-game v2 save round-trips and the sim continues identically', () => {
   const s = fresh(77); s.shop.shelves[0] = { itemId: 'battery_cell', qty: 9, price: 15 };
   startRun(s, { runId: 'deep' });
   for (let i = 0; i < 400; i++) simulate(s, 100);
-  const m = createSaveManager({ storage: memoryStorage(), schema: 2, gameVersion: '0.2.0', migrations });
+  const m = createSaveManager({ storage: memoryStorage(), schema: 3, gameVersion: '0.3.0', migrations });
   m.save(s);
   const back = m.load();
   assert.deepEqual(back, s);

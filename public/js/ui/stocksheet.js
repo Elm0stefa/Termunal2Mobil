@@ -36,7 +36,7 @@ export function openStockSheet(ctx, { slot, itemId = null }) {
     pickHost.replaceChildren();
     if (lockedItem) return;
     const st = stash();
-    if (st.length === 0) { pickHost.append(h('p', { class: 'hint' }, 'Your stash is empty. Scavenge first.')); return; }
+    if (st.length === 0) { pickHost.append(h('p', { class: 'hint' }, 'Your stash is empty. Recover salvage at SZ-03 first.')); return; }
     for (const stack of st) {
       const it = itemById(stack.itemId);
       pickHost.append(h('button', { class: 'btn' + (stack.itemId === id ? ' is-selected' : ''), type: 'button', dataset: { item: stack.itemId },
@@ -91,7 +91,7 @@ export function openStockSheet(ctx, { slot, itemId = null }) {
   else if (id) { qty = Math.min(1, maxQty()) || 1; price = clampPrice(itemById(id).base); }
 
   buildPicker();
-  const title = editing ? `Shelf ${slot + 1} · price` : `Stock shelf ${slot + 1}`;
+  const title = editing ? `Listing ${slot + 1} · price` : `List item · slot ${slot + 1}`;
   const sheet = openSheet({
     title,
     content: [

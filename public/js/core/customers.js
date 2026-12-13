@@ -21,7 +21,7 @@ export function buyerVisit(state, arch, rng) {
   const stocked = shop.shelves.map((sh, slot) => (sh ? { sh, slot } : null)).filter(Boolean);
   if (stocked.length === 0) {
     state.stats.customersLost += 1;
-    pushLog(state, 'lost', `${arch.name} left — empty shelves`);
+    pushLog(state, 'lost', `CLIENT ${arch.name} dropped — no listings`);
     return { sold: false, reason: 'empty' };
   }
   const cands = [];
@@ -32,7 +32,7 @@ export function buyerVisit(state, arch, rng) {
   if (cands.length === 0) {
     state.stats.customersLost += 1;
     shop.reputation = Math.max(0, shop.reputation - 1);
-    pushLog(state, 'lost', `${arch.name} left — prices too high`);
+    pushLog(state, 'lost', `CLIENT ${arch.name} dropped — prices too high`);
     return { sold: false, reason: 'price' };
   }
   const best = Math.max(...cands.map((c) => c.surplus));
@@ -47,7 +47,7 @@ export function buyerVisit(state, arch, rng) {
   state.stats.itemsSold += 1;
   state.stats.customersServed += 1;
   shop.reputation = Math.min(BALANCE.REP_MAX, shop.reputation + 1);
-  pushLog(state, 'sale', `${arch.name} bought ${item.name} for ¤${price}`);
+  pushLog(state, 'sale', `CLIENT ${arch.name} bought ${item.name} ¤${price}`);
   return { sold: true, slot: pick.slot, price };
 }
 
@@ -56,7 +56,7 @@ export function sellerVisit(state, rng) {
   const price = Math.max(1, Math.round(item.base * rng.float(BALANCE.OFFER_PRICE[0], BALANCE.OFFER_PRICE[1])));
   const c = state.customers;
   c.offers.push({ id: c.nextOfferId++, itemId: item.id, qty: 1, price, expiresMs: state.time.playTimeMs + BALANCE.OFFER_TTL_MS });
-  pushLog(state, 'offer', `A seller offers ${item.name} for ¤${price}`);
+  pushLog(state, 'offer', `INCOMING OFFER: ${item.name} ¤${price}`);
 }
 
 export function stepCustomers(state, dtMs, { rng }) {
@@ -64,7 +64,7 @@ export function stepCustomers(state, dtMs, { rng }) {
   const now = state.time.playTimeMs;
   for (let i = c.offers.length - 1; i >= 0; i--) {
     if (c.offers[i].expiresMs <= now) {
-      pushLog(state, 'info', `Seller left: ${itemById(c.offers[i].itemId).name} offer expired`);
+      pushLog(state, 'info', `Offer withdrawn: ${itemById(c.offers[i].itemId).name}`);
       c.offers.splice(i, 1);
     }
   }

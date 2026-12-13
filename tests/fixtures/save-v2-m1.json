@@ -1,0 +1,145 @@
+{
+  "format": "t2m-save",
+  "schema": 2,
+  "gameVersion": "0.2.0",
+  "savedAt": "2026-12-13T01:15:31.505Z",
+  "state": {
+    "meta": {
+      "createdAt": "2026-12-13T01:15:31.002Z",
+      "version": "0.2.0"
+    },
+    "time": {
+      "ticks": 694,
+      "playTimeMs": 69400
+    },
+    "economy": {
+      "credits": 420,
+      "lifetimeEarned": 0,
+      "lifetimeSpent": 480
+    },
+    "inventory": {
+      "capacity": 30,
+      "stacks": [
+        {
+          "itemId": "battery_cell",
+          "qty": 2
+        },
+        {
+          "itemId": "memory_beads",
+          "qty": 1
+        },
+        {
+          "itemId": "neon_frag",
+          "qty": 1
+        },
+        {
+          "itemId": "copper_coil",
+          "qty": 1
+        }
+      ]
+    },
+    "shop": {
+      "reputation": 9,
+      "shelves": [
+        {
+          "itemId": "battery_cell",
+          "qty": 1,
+          "price": 50
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    "scavenge": {
+      "active": null
+    },
+    "customers": {
+      "nextArrivalMs": 2098.4207005314565,
+      "offers": [
+        {
+          "id": 1,
+          "itemId": "servo_motor",
+          "qty": 1,
+          "price": 30,
+          "expiresMs": 639300
+        },
+        {
+          "id": 2,
+          "itemId": "neon_frag",
+          "qty": 1,
+          "price": 3,
+          "expiresMs": 81900
+        }
+      ],
+      "nextOfferId": 3
+    },
+    "upgrades": {
+      "shelf": 1,
+      "stash": 1
+    },
+    "stats": {
+      "itemsSold": 0,
+      "customersServed": 0,
+      "customersLost": 4,
+      "itemsScavenged": 6,
+      "runsCompleted": 3,
+      "offersAccepted": 0
+    },
+    "rng": {
+      "s": 308765146
+    },
+    "log": [
+      {
+        "t": 4000,
+        "type": "lost",
+        "text": "Bargain Hunter left — empty shelves"
+      },
+      {
+        "t": 17900,
+        "type": "lost",
+        "text": "Bargain Hunter left — empty shelves"
+      },
+      {
+        "t": 20100,
+        "type": "scavenge",
+        "text": "Deep Sweep done: +2 items (Battery Cell, Memory Bead Strand)"
+      },
+      {
+        "t": 29100,
+        "type": "scavenge",
+        "text": "Quick Sweep done: +2 items (Battery Cell, Battery Cell)"
+      },
+      {
+        "t": 33500,
+        "type": "lost",
+        "text": "Collector left — empty shelves"
+      },
+      {
+        "t": 38200,
+        "type": "scavenge",
+        "text": "Quick Sweep done: +2 items (Neon Tube Fragment, Copper Coil Bundle)"
+      },
+      {
+        "t": 39300,
+        "type": "upgrade",
+        "text": "New shelf slot built (4 total)"
+      },
+      {
+        "t": 39300,
+        "type": "upgrade",
+        "text": "Stash expanded to 30"
+      },
+      {
+        "t": 47300,
+        "type": "lost",
+        "text": "Drifter left — prices too high"
+      },
+      {
+        "t": 56900,
+        "type": "offer",
+        "text": "A seller offers Neon Tube Fragment for ¤3"
+      }
+    ]
+  }
+}

@@ -11,13 +11,20 @@ import { h } from './ui/dom.js';
 import { createRouter } from './ui/router.js';
 import { formatCredits } from './ui/format.js';
 import { toast } from './ui/toast.js';
-import shop from './ui/views/shop.js';
-import inventory from './ui/views/inventory.js';
-import scavenge from './ui/views/scavenge.js';
-import stats from './ui/views/stats.js';
-import settings from './ui/views/settings.js';
+import { loadPrefs, applyPrefs } from './ui/prefs.js';
+import { createHandshake } from './ui/uplink/handshake.js';
+import { connect, locationStatus, activeLocation } from './core/uplink.js';
+import { locationById } from './data/locations.js';
+import stat from './ui/views/stat.js';
+import inv from './ui/views/inv.js';
+import data from './ui/views/data.js';
+import map from './ui/views/map.js';
+import radio from './ui/views/radio.js';
+import sys from './ui/views/sys.js';
 
-const views = [shop, inventory, scavenge, stats, settings];
+const tabs = [stat, inv, data, map, radio];
+const views = [...tabs, sys];
+applyPrefs(loadPrefs());
 const events = createEvents();
 const saves = createSaveManager({ storage: window.localStorage, key: SAVE_KEY, schema: SAVE_SCHEMA, gameVersion: GAME_VERSION, migrations });
 
@@ -44,6 +51,7 @@ function runSteps(n, ms = TICK_MS) {
 }
 
 let swRegPromise = null;
+const handshake = createHandshake({ events });
 const ctx = {
   store, clock, events, saves,
   resetGame() {
@@ -59,36 +67,69 @@ const ctx = {
     if (!res.ok) toast(res.error || 'Not possible', 'warn');
     return res;
   },
+  // Uplink UI entry point: used by RADIO and the MAP info panel. Opens RADIO and runs the handshake.
+  uplink: {
+    request(id) {
+      const st = locationStatus(store.get(), id);
+      if (st === 'locked' || st === 'unknown') {
+        const l = locationById(id);
+        toast((l && l.requires && l.requires.note) || 'No uplink route.', 'warn');
+        return false;
+      }
+      if (location.hash !== '#/radio') location.hash = '#/radio';
+      if (st === 'connected') return true;
+      return handshake.start(id, (lid) => ctx.act(connect, { id: lid }));
+    },
+    isBusy: () => handshake.isBusy(),
+  },
 };
 
 // Shell
 const credits = h('span', { class: 'hud__credits', id: 'hud-credits' });
 const clockInd = h('span', { class: 'hud__clock', id: 'hud-clock' });
+const linkInd = h('span', { class: 'hud__link', id: 'hud-link' });
+const sysBtn = h('a', { class: 'hud__sys', href: '#/sys', 'data-view': 'sys', 'aria-label': 'System menu' }, 'SYS');
 const main = h('main', { class: 'main', id: 'main' });
-const link = (v) => h('a', { class: 'nav__item', href: `#/${v.id}`, 'data-view': v.id }, h('span', { class: 'nav__icon', 'aria-hidden': 'true' }, v.icon), h('span', { class: 'nav__label' }, v.label));
-const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, views.map(link));
+const badge = h('span', { class: 'nav__badge', id: 'radio-badge', hidden: true, 'aria-label': 'Pending offers' });
+const link = (v) => h('a', { class: 'nav__item', href: `#/${v.id}`, 'data-view': v.id }, h('span', { class: 'nav__icon', 'aria-hidden': 'true' }, v.icon), h('span', { class: 'nav__label' }, v.label), v.id === 'radio' ? badge : null);
+const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, tabs.map(link));
+const hud = h('header', { class: 'hud' }, h('div', { class: 'hud__left' }, h('span', { class: 'hud__mark' }, 'T2M-OS'), linkInd), h('div', { class: 'hud__right' }, credits, clockInd, sysBtn));
 const app = document.getElementById('app');
-app.append(
-  h('header', { class: 'hud' }, h('h1', { class: 'hud__title' }, 'TERMINAL 2 MOBIL'), h('div', { class: 'hud__right' }, credits, clockInd)),
-  nav, main);
+app.append(hud, nav, main);
+document.body.append(h('div', { class: 'crt', 'aria-hidden': 'true' }));
 
 let lastCredits = store.get().economy.credits;
+let route = null;
 function renderHud() {
-  const c = store.get().economy.credits;
+  const s = store.get();
+  const c = s.economy.credits;
   credits.textContent = formatCredits(c);
   if (c !== lastCredits) {
     lastCredits = c;
     credits.classList.remove('pulse'); void credits.offsetWidth; credits.classList.add('pulse');
   }
   const running = clock.isRunning();
-  clockInd.textContent = running ? 'RUNNING' : 'PAUSED';
+  clockInd.textContent = running ? 'RUN' : 'HALT';
   clockInd.classList.toggle('is-running', running);
   clockInd.dataset.state = running ? 'running' : 'paused';
+  const loc = activeLocation(s);
+  const busy = handshake.busyId();
+  const bl = busy ? locationById(busy) : null;
+  linkInd.replaceChildren(h('span', { class: 'dot', 'aria-hidden': 'true' }), bl ? `LINK: ${bl.code}…` : `LINK: ${loc ? loc.code : 'NONE'}`);
+  linkInd.classList.toggle('is-linked', !!loc && !busy);
+  linkInd.classList.toggle('is-busy', !!busy);
+  linkInd.dataset.link = loc ? loc.id : '';
+  const viewingShop = route === 'radio' && s.uplink.active === 'shop_network';
+  badge.hidden = !(s.customers.offers.length > 0 && !viewingShop);
 }
 store.events.on('state:changed', renderHud);
 events.on('clock:changed', renderHud);
+events.on('uplink:changed', renderHud);
 
-const router = createRouter({ views, container: main, navs: [nav], ctx, defaultId: 'shop' });
+const router = createRouter({
+  views, container: main, navs: [nav, hud], ctx, defaultId: 'stat',
+  onChange: (id) => { route = id; main.classList.toggle('main--full', id === 'map'); },
+});
 router.render();
 renderHud();
 

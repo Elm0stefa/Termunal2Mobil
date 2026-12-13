@@ -6,12 +6,20 @@ export const used = (state) => state.inventory.stacks.reduce((n, s) => n + s.qty
 export const free = (state) => Math.max(0, state.inventory.capacity - used(state));
 export const qtyOf = (state, itemId) => { const s = state.inventory.stacks.find((x) => x.itemId === itemId); return s ? s.qty : 0; };
 
+// Codex: records first sighting + total found. Defensive if the codex is missing.
+export function noteCodex(state, itemId, qty) {
+  if (!state.codex) state.codex = { items: {} };
+  const e = state.codex.items[itemId];
+  if (e) e.found += qty; else state.codex.items[itemId] = { firstSeenMs: state.time.playTimeMs, found: qty };
+}
+
 // Adds up to qty (limited by free space). Returns number actually added.
 export function addItem(state, itemId, qty = 1) {
   const n = Math.max(0, Math.min(qty, free(state)));
   if (n === 0) return 0;
   const st = state.inventory.stacks.find((x) => x.itemId === itemId);
   if (st) st.qty += n; else state.inventory.stacks.push({ itemId, qty: n });
+  noteCodex(state, itemId, n);
   return n;
 }
 
