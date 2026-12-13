@@ -4,7 +4,7 @@ import { BALANCE } from '../data/balance.js';
 import { DEFAULT_PLAYER } from './movement.js';
 import { createDatum, deriveActorId, record } from './datum.js';
 
-export function createInitialState({ now = Date.now(), version = '0.6.0' } = {}) {
+export function createInitialState({ now = Date.now(), version = '0.7.0' } = {}) {
   const state = {
     meta: { createdAt: new Date(now).toISOString(), version },
     time: { ticks: 0, playTimeMs: 0 },

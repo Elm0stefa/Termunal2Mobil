@@ -10,7 +10,7 @@ import { simulate } from '../public/js/core/sim.js';
 import { memoryStorage } from './helpers.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
-const mgr = (storage) => createSaveManager({ storage, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
+const mgr = (storage) => createSaveManager({ storage, key: 't2m.save', schema: 6, gameVersion: '0.7.0', migrations });
 
 test('uplink: statuses and network list', () => {
   const s = createInitialState({ now: 1 });

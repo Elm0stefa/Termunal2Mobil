@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.6.0';
+export const GAME_VERSION = '0.7.0';
 export const SAVE_SCHEMA = 6;
 export const TICK_MS = 100;
 export const AUTOSAVE_MS = 30000;

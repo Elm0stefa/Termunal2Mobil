@@ -1,4 +1,4 @@
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const CACHE = `t2m-shell-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
@@ -11,7 +11,7 @@ const SHELL = [
   'js/data/items.js', 'js/data/customers.js', 'js/data/scavenge.js', 'js/data/balance.js', 'js/data/locations.js', 'js/data/map.js', 'js/data/spines.js', 'js/data/facilities.js', 'js/data/interiors/index.js', 'js/data/interiors/market_spine.js',
   'js/ui/dom.js', 'js/ui/router.js', 'js/ui/toast.js', 'js/ui/format.js', 'js/ui/live.js', 'js/ui/sheet.js', 'js/ui/stocksheet.js', 'js/ui/prefs.js',
   'js/ui/uplink/registry.js', 'js/ui/uplink/handshake.js', 'js/ui/destinations/scavenge.js', 'js/ui/destinations/shop.js',
-  'js/ui/map/viewport.js', 'js/ui/map/mapview.js', 'js/ui/map/gestures.js', 'js/ui/map/interior.js', 'js/ui/map/transition.js', 'js/ui/map/declutter.js', 'js/ui/facilities/card.js', 'js/ui/terminals/panel.js', 'js/ui/destinations/placeholder.js',
+  'js/ui/map/viewport.js', 'js/ui/map/mapview.js', 'js/ui/map/gestures.js', 'js/ui/map/interior.js', 'js/ui/map/transition.js', 'js/ui/map/declutter.js', 'js/ui/facilities/card.js', 'js/ui/terminals/panel.js', 'js/ui/rooms/operations.js', 'js/ui/destinations/placeholder.js',
   'js/ui/views/stat.js', 'js/ui/views/inv.js', 'js/ui/views/data.js', 'js/ui/views/map.js', 'js/ui/views/radio.js', 'js/ui/views/sys.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];

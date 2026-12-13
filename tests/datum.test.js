@@ -22,7 +22,7 @@ import { memoryStorage } from './helpers.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 const fresh = () => createInitialState({ now: 1000 });
-const mgr = (storage) => createSaveManager({ storage, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
+const mgr = (storage) => createSaveManager({ storage, key: 't2m.save', schema: 6, gameVersion: '0.7.0', migrations });
 const atKestrel = (s) => { s.player = { area: 'market_spine', node: 'nt_kestrel' }; return s; };
 
 test('catalogue helpers', () => {

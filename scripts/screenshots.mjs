@@ -906,7 +906,7 @@ try {
       check(noOverlap(ib).length === 0, `interior: no visible labels overlap (${ib.length} shown${noOverlap(ib).length ? '; ' + noOverlap(ib).slice(0, 4).join(', ') : ''})`);
       const ctls = await p.locator('.map__controls .map__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
       check(ctls.every((b) => b.w >= 43.5 && b.h >= 43.5), 'interior controls: hit >= 44px');
-      check((await p.locator('[data-terminal]').count()) === 3 && (await p.locator('[data-terminal="nt_kestrel"] .int__tabbr').textContent()) === 'NT', 'interior shows 3 Neural Terminals with the NT glyph');
+      check((await p.locator('[data-terminal]').count()) === 9 && (await p.locator('[data-terminal="nt_kestrel"] .int__tabbr').textContent()) === 'NT', 'interior shows 9 Neural Terminals (one per bay) with the NT glyph');
       const tcode = await p.locator('[data-terminal="nt_kestrel"] .int__code').textContent();
       check(tcode === 'NT-0417', `terminal label is its code (${tcode})`);
       await p.screenshot({ path: `${OUT}/mod5-a5-interior.png` });
@@ -1040,13 +1040,13 @@ try {
     // proximity: panel away from the terminal -> OUT OF RANGE + MOVE; MOVE -> IN RANGE
     await gotoTerminal('nt_kestrel');
     check((await status('nt_kestrel')) === 'out_of_range' && (await p.locator(`${panelSel('nt_kestrel')} [data-term-move]`).count()) === 1 && (await p.locator(`${panelSel('nt_kestrel')} [data-term-link]`).count()) === 0, 'terminal panel away from NT-0417: OUT OF RANGE with MOVE, no LINK');
-    check(((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('NT-0417 · KESTREL'), 'terminal panel shows NT-0417 · KESTREL');
+    check(((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('NT-0417') && ((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('KESTREL'), 'terminal panel shows NT-0417 and KESTREL');
     check(await p.locator(`${panelSel('nt_kestrel')} svg.termglyph`).count() === 1, 'terminal panel has the inline logo glyph');
     await p.screenshot({ path: `${OUT}/mod5-b1-terminal-out-of-range.png` });
     {
       const pb = await p.locator(panelSel('nt_kestrel')).boundingBox();
       const vp = p.viewportSize();
-      check(pb.width <= vp.width * 0.4, `terminal panel is compact (${Math.round(pb.width)}px of ${vp.width})`);
+      check(pb.width <= vp.width * 0.2, `terminal panel is compact (${Math.round(pb.width)}px of ${vp.width})`);
       const small = await p.locator(`${panelSel('nt_kestrel')} button`).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), r.width, r.height]; }).filter((x) => x[1] < 43.5 || x[2] < 43.5));
       check(small.length === 0, `terminal panel buttons >= 44px${small.length ? ' ' + JSON.stringify(small) : ''}`);
     }
@@ -1064,7 +1064,7 @@ try {
     await p.waitForSelector(`${panelSel('nt_kestrel')} [data-term-open="sn"]`);
     let s = await st(p);
     check(s.uplink.terminal === 'nt_kestrel' && s.uplink.channel === 'sn' && s.uplink.active === 'shop_network', 'LINK opened NT-0417 > SN-01');
-    check(((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('LINK ESTABLISHED') && (await status('nt_kestrel')) === 'linked', 'panel shows LINK ESTABLISHED / LINKED');
+    check(((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('LINKED') && (await status('nt_kestrel')) === 'linked', 'panel shows LINKED');
     check((await p.textContent('#hud-link')).includes('LINK: NT-0417›SN-01'), 'HUD shows LINK: NT-0417›SN-01');
     await p.screenshot({ path: `${OUT}/mod5-b3-link-established.png` });
     await p.locator(`${panelSel('nt_kestrel')} [data-term-open="sn"]`).tap();
@@ -1157,6 +1157,192 @@ try {
     await c.close();
   });
   // ---- /MOD0005-B ----
+
+  // ---- MOD0007 (room interaction + 9 Neural Terminals + compact panel) ----
+  const M7 = { n: 0 };
+  const m7Rect = (p, sel) => p.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const m7Hit = (p, sel) => p.locator(`${sel} .map__hit`).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  const m7Ov = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const m7Sel = (p) => p.locator('[data-interior]').evaluate((e) => ({ kind: e.dataset.selectedKind, id: e.dataset.selectedId, room: e.dataset.selectedRoom }));
+  const m7Data = (p) => p.evaluate(async () => {
+    const { TERMINALS, terminalForRoom } = await import('./js/data/terminals.js');
+    const { interiorById } = await import('./js/data/interiors/index.js');
+    const rooms = interiorById('market_spine').rooms.map((r) => ({ id: r.id, label: r.label, code: terminalForRoom('market_spine', r.id).code }));
+    return { rooms, n: TERMINALS.length };
+  });
+  const m7Open = async (p, route = '#/map/market_spine') => {
+    await p.goto(BASE + route); await p.reload(); await p.waitForSelector('[data-interior]'); await p.waitForTimeout(700);
+  };
+  // glyph centres (screen px) of everything pickable, to choose tap points that hit no glyph
+  const m7Glyphs = (p) => p.evaluate(() => [...document.querySelectorAll('.int__gate .map__hit, .int__fac .map__hit, .int__term .map__hit')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  const m7Cfgs = [['915x412', LAND], ['800x360', LAND_SMALL]];
+  for (const [vname, cfg] of m7Cfgs) {
+    await nonFatal(`mod7 rooms ${vname}`, async () => {
+      const c = await browser.newContext(cfg);
+      const p = await c.newPage();
+      watch(p, `mod7-${vname}`);
+      await p.goto(BASE);
+      await p.waitForSelector('.nav__item');
+      await p.evaluate(() => window.__t2m.store.update((s) => { s.customers.nextArrivalMs = 1e9; }));
+      const data = await m7Data(p);
+      check(data.n === 9 && data.rooms.length === 9, `[${vname}] 9 rooms / 9 terminals`);
+      await m7Open(p);
+      check((await p.locator('[data-terminal]').count()) === 9, `[${vname}] 9 terminal glyphs on the plan`);
+      // glyph hygiene: terminal glyphs clear of facility glyphs, bay labels and each other
+      {
+        const tg = await p.locator('[data-terminal] .int__tshape').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+        const fg = await p.locator('[data-facility] .int__shape').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+        const rl = await p.locator('.int__label--room:not([visibility="hidden"])').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+        const bad = [];
+        tg.forEach((t, i) => { fg.forEach((f, j) => m7Ov(t, f) && bad.push(`t${i}~f${j}`)); rl.forEach((l, j) => m7Ov(t, l) && bad.push(`t${i}~label${j}`)); tg.forEach((u, j) => j > i && m7Ov(t, u) && bad.push(`t${i}~t${j}`)); });
+        check(bad.length === 0, `[${vname}] terminal glyphs clear of facility glyphs, bay labels and each other${bad.length ? ' ' + bad.join(',') : ''}`);
+        check(rl.length >= 9, `[${vname}] all 9 bay labels stay visible (${rl.length})`);
+      }
+      await p.screenshot({ path: `${OUT}/mod7-${vname}-plan.png` });
+      // every room: centre + 4 inset corners (points that hit no glyph) select that room only, with its terminal panel
+      let tapped = 0, wrong = []; const perRoom = {};
+      for (const r of data.rooms) {
+        for (const [fx, fy] of [[0.5, 0.5], [0.12, 0.2], [0.88, 0.2], [0.12, 0.85], [0.88, 0.85]]) {
+          const rr = await m7Rect(p, `[data-room="${r.id}"]`);
+          const gl = await m7Glyphs(p);
+          // slide the candidate along the room until clear of every glyph hit circle (28px)
+          let pt = null;
+          for (const dx of [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32]) {
+            for (const dy of [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]) {
+              const q = { x: rr.x + rr.w * Math.min(0.97, Math.max(0.03, fx + dx)), y: rr.y + rr.h * Math.min(0.97, Math.max(0.03, fy + dy)) };
+              if (!pt && gl.every((g) => Math.hypot(g.x - q.x, g.y - q.y) > 31)) pt = q;
+            }
+          }
+          if (!pt) continue;
+          await p.touchscreen.tap(pt.x, pt.y);
+          await p.waitForTimeout(380); // > DBL_MS: consecutive taps must not read as a double-tap zoom
+          tapped++; perRoom[r.id] = (perRoom[r.id] || 0) + 1;
+          const sl = await m7Sel(p);
+          const panel = await p.locator('[data-room-panel]').count() ? await p.locator('[data-room-panel]').first().textContent() : '';
+          const hl = await p.locator('[data-room-selected]').evaluateAll((els) => els.map((e) => e.dataset.room));
+          if (!(sl.kind === 'room' && sl.id === r.id && sl.room === r.id && hl.length === 1 && hl[0] === r.id && panel.includes(r.code) && panel.includes('BAY ' + r.label))) wrong.push(`${r.id}@${fx},${fy}:${sl.kind}/${sl.id}/${hl.join('+')}`);
+        }
+      }
+      check(tapped >= 30 && data.rooms.every((r) => perRoom[r.id] >= 1) && wrong.length === 0, `[${vname}] taps in all 9 rooms (${tapped} taps; ${JSON.stringify(perRoom)}) select that room only, highlight it and show its terminal panel${wrong.length ? ' ' + wrong.slice(0, 5).join(' ') : ''}`);
+      // tapping a terminal glyph shows the same panel for its room
+      {
+        const g = await m7Hit(p, '[data-terminal="nt_wren"]');
+        await p.touchscreen.tap(g.x, g.y); await p.waitForTimeout(400);
+        const sl = await m7Sel(p);
+        check(sl.kind === 'terminal' && sl.id === 'nt_wren' && sl.room === 'bay_n1' && (await p.locator('[data-termpanel="nt_wren"]').count()) === 1 && (await p.locator('[data-room-selected]').count()) === 1, `[${vname}] terminal glyph tap shows the bay terminal panel and highlights its room`);
+        check(((await p.locator('[data-termpanel="nt_wren"]').textContent()) || '').includes('NO SERVICES') && (await p.locator('[data-termpanel="nt_wren"] [data-term-link]').count()) === 0, `[${vname}] bay terminal without channels shows NO SERVICES`);
+        await p.screenshot({ path: `${OUT}/mod7-${vname}-bay-no-services.png` });
+      }
+      // hall / empty floor clears; the view stays the interior and the player does not move
+      {
+        const before = (await st(p)).player;
+        const hall = await m7Rect(p, '[data-hall="concourse"]');
+        await p.touchscreen.tap(hall.x + hall.w * 0.5, hall.y + hall.h * 0.5);
+        await p.waitForTimeout(400);
+        const sl = await m7Sel(p);
+        check(sl.kind === '' && (await p.locator('.mapview__compact:not([hidden])').count()) === 0 && (await p.locator('[data-room-selected]').count()) === 0, `[${vname}] tapping the concourse clears the selection and hides the panel`);
+        check((await hash(p)) === '#/map/market_spine' && (await p.locator('.mapview[data-area="interior"]').count()) === 1 && JSON.stringify((await st(p)).player) === JSON.stringify(before), `[${vname}] room taps never leave the interior, trigger corridor/Spine actions or move the player`);
+        await p.screenshot({ path: `${OUT}/mod7-${vname}-cleared.png` });
+      }
+      // compact panel geometry (player in the Magpie bay so YOU is on screen), OPEN and CUT
+      {
+        await goNode(p, 'nt_magpie');
+        await p.waitForTimeout(250);
+        const mp = await m7Rect(p, '[data-room="bay_s4"]');
+        const g0 = await m7Glyphs(p);
+        let pt = { x: mp.x + mp.w * 0.88, y: mp.y + mp.h * 0.85 };
+        if (g0.some((g) => Math.hypot(g.x - pt.x, g.y - pt.y) <= 31)) pt = { x: mp.x + mp.w * 0.5, y: mp.y + mp.h * 0.5 };
+        await p.touchscreen.tap(pt.x, pt.y);
+        await p.waitForSelector('[data-termpanel="nt_magpie"]');
+        await p.waitForTimeout(500);
+        const stg = await m7Rect(p, '.mapview__map'), card = await m7Rect(p, '.mapview__compact');
+        const cb = await p.locator('.map__controls .map__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+        const you = await m7Rect(p, '[data-player] .map__player-glyph');
+        check(card.w <= stg.w * 0.19 && card.w >= 130, `[${vname}] panel width ${Math.round(card.w)}px = ${Math.round(100 * card.w / stg.w)}% of the stage (<= 19%)`);
+        check(cb.every((b) => !m7Ov(card, b)) && !m7Ov(card, you), `[${vname}] panel clear of the controls and YOU`);
+        const pr = await m7Rect(p, '.int__sil');
+        check(pr.x + pr.w <= card.x + 1, `[${vname}] plan docks into the area left of the panel`);
+        check(card.y + card.h <= stg.y + stg.h + 1 && card.y >= stg.y - 1, `[${vname}] panel fits inside the stage (h ${Math.round(card.h)} of ${Math.round(stg.h)})`);
+        const txt = (await p.locator('[data-termpanel="nt_magpie"]').textContent()) || '';
+        check(txt.includes('NT · BAY S4') && txt.includes('NT-0522') && txt.includes('MAGPIE') && txt.includes('DISPATCH') && txt.includes('IN RANGE') && txt.includes('SZ-03') && txt.includes('Scavenge Zone'), `[${vname}] panel stacks bay, code, name, class, status and channel`);
+        await p.screenshot({ path: `${OUT}/mod7-${vname}-panel-in-range.png` });
+        await p.locator('[data-termpanel="nt_magpie"] [data-term-link="sz"]').tap();
+        await p.waitForSelector('[data-termpanel="nt_magpie"] .termhs');
+        await p.locator('[data-termpanel="nt_magpie"] [data-term-skip="sz"]').tap();
+        await p.waitForSelector('[data-termpanel="nt_magpie"] [data-term-open="sz"]');
+        const bs = await p.locator('[data-termpanel="nt_magpie"] button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width), Math.round(r.height)]; }));
+        check(bs.every((b) => b[2] >= 43.5 && b[1] >= 43.5), `[${vname}] panel buttons >= 44px ${JSON.stringify(bs)}`);
+        const o = await m7Rect(p, '[data-term-open]'), cu = await m7Rect(p, '[data-term-cut]');
+        check(Math.abs(o.y - cu.y) < 2 && o.x < cu.x, `[${vname}] OPEN and CUT sit side by side`);
+        check(((await p.locator('[data-termpanel="nt_magpie"]').textContent()) || '').includes('LINKED'), `[${vname}] panel shows LINKED`);
+        await p.screenshot({ path: `${OUT}/mod7-${vname}-panel-linked.png` });
+        await p.locator('[data-term-cut]').tap();
+        await p.waitForTimeout(300);
+        check((await st(p)).uplink.terminal === null && (await p.locator('[data-term-link="sz"]').count()) === 1, `[${vname}] CUT drops the link`);
+        await p.locator('[data-term-link="sz"]').tap();
+        await p.locator('[data-termpanel="nt_magpie"] [data-term-skip="sz"]').tap();
+        await p.waitForSelector('[data-term-open="sz"]');
+        await p.locator('[data-term-open="sz"]').tap();
+        await p.waitForSelector('[data-dest="scavenge"]');
+        check((await hash(p)) === '#/radio' && (await st(p)).uplink.terminal === 'nt_magpie', `[${vname}] OPEN goes to RADIO on the linked terminal`);
+      }
+      // facility link: room panel -> facility card -> back to the room terminal
+      {
+        await p.evaluate(() => { location.hash = '#/map/market_spine/bay_n2'; });
+        await m7Open(p, '#/map/market_spine/bay_n2');
+        check((await m7Sel(p)).id === 'bay_n2' && (await p.locator('[data-room-selected]').count()) === 1 && (await p.locator('[data-termpanel="nt_kestrel"]').count()) === 1, `[${vname}] route #/map/market_spine/bay_n2 selects the room`);
+        await p.locator('[data-room-facility="sh_01"]').tap();
+        await p.waitForSelector('[data-facility-card="sh_01"]');
+        check((await m7Sel(p)).id === 'sh_01', `[${vname}] the room's facility opens as a one-line link`);
+        await p.locator('[data-room-back]').tap();
+        await p.waitForSelector('[data-termpanel="nt_kestrel"]');
+        await p.screenshot({ path: `${OUT}/mod7-${vname}-room-n2.png` });
+      }
+      await c.close();
+    });
+  }
+  await nonFatal('mod7 persistence + offline + desktop', async () => {
+    const c = await browser.newContext(LAND);
+    const p = await c.newPage();
+    watch(p, 'mod7-persist');
+    await p.goto(BASE);
+    await p.waitForSelector('.nav__item');
+    await p.evaluate(() => window.__t2m.store.update((s) => { s.customers.nextArrivalMs = 1e9; }));
+    await goNode(p, 'nt_rook');
+    await m7Open(p, '#/map/market_spine/bay_s2');
+    check((await m7Sel(p)).id === 'bay_s2', 'room selection route survives a reload');
+    check((await st(p)).player.node === 'nt_rook', 'player at the new terminal NT-0505 persists across a reload');
+    check((await p.locator('[data-termpanel="nt_tally"] [data-term-status]').getAttribute('data-term-status')) === 'out_of_range', 'panel for a room the player is not in: OUT OF RANGE');
+    await p.locator('[data-term-move]').tap();
+    await p.waitForTimeout(300);
+    check((await st(p)).player.node === 'nt_tally', 'MOVE walks to the room terminal');
+    // offline
+    await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true));
+    await p.waitForTimeout(1500);
+    await c.setOffline(true);
+    await p.goto(BASE + '#/map/market_spine/bay_s1').catch(() => {});
+    await p.reload().catch(() => {});
+    await p.waitForSelector('[data-termpanel="nt_rook"]', { timeout: 8000 });
+    check(((await p.locator('[data-termpanel="nt_rook"]').textContent()) || '').includes('NT-0505'), 'room panel works offline (service worker shell)');
+    await c.setOffline(false);
+    await c.close();
+    // desktop
+    const dc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const d = await dc.newPage();
+    watch(d, 'mod7-desktop');
+    await d.goto(BASE + '#/map/market_spine'); await d.reload();
+    await d.waitForSelector('[data-interior]'); await d.waitForTimeout(700);
+    await d.evaluate(() => window.__t2m.store.update((s) => { s.customers.nextArrivalMs = 1e9; }));
+    await d.screenshot({ path: `${OUT}/mod7-desktop-plan.png` });
+    const rr = await m7Rect(d, '[data-room="bay_s3"]');
+    await d.mouse.click(rr.x + rr.w * 0.8, rr.y + rr.h * 0.8);
+    await d.waitForSelector('[data-room-panel]'); await d.waitForTimeout(500);
+    const stg = await m7Rect(d, '.mapview__map'), card = await m7Rect(d, '.mapview__compact');
+    check((await m7Sel(d)).id === 'bay_s3' && card.w <= stg.w * 0.19, `desktop: click selects the room; panel ${Math.round(card.w)}px = ${Math.round(100 * card.w / stg.w)}%`);
+    await d.screenshot({ path: `${OUT}/mod7-desktop-panel.png` });
+    await dc.close();
+  });
+  // ---- /MOD0007 ----
 } finally {
   await browser.close();
   if (server) server.kill();

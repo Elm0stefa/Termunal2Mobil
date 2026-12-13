@@ -5,8 +5,8 @@ import { SPINE_INSETS, ZOOM_MS, FADE_MS, reducedMotion, wait } from '../map/tran
 import { locationById } from '../../data/locations.js';
 import { SECTORS, CORRIDORS } from '../../data/map.js';
 import { spineById, accessById } from '../../data/spines.js';
-import { interiorById, nodeIn } from '../../data/interiors/index.js';
-import { terminalById, TERMINALS } from '../../data/terminals.js';
+import { interiorById, nodeIn, roomById } from '../../data/interiors/index.js';
+import { terminalById, terminalForRoom, TERMINALS } from '../../data/terminals.js';
 import { facilityType } from '../../data/facilities.js';
 import { locationStatus } from '../../core/uplink.js';
 import { routeTo } from '../../core/terminals.js';
@@ -49,7 +49,8 @@ export default {
     let sel = null;           // macro: location|access|region|corridor; interior: facility|gate|terminal
     if (spineId && routeNode) {
       const int0 = interiorById(spineById(spineId).interior), n0 = int0 && nodeIn(int0, routeNode);
-      if (n0) sel = { kind: int0.gates.some((g) => g.id === n0.id) ? 'gate' : int0.facilities.some((f) => f.id === n0.id) ? 'facility' : 'terminal', id: n0.id };
+      if (int0 && roomById(int0, routeNode)) sel = { kind: 'room', id: routeNode };
+      else if (n0) sel = { kind: int0.gates.some((g) => g.id === n0.id) ? 'gate' : int0.facilities.some((f) => f.id === n0.id) ? 'facility' : 'terminal', id: n0.id };
     }
     let cardSig = null;
     let compactSig = null;
@@ -117,15 +118,17 @@ export default {
       const spine = spineById(spineId), int = interiorById(spine.interior);
       const loc = playerLocation(s);
       const inside = loc.area === spineId;
-      if (sel.kind === 'terminal') {
-        const t = terminalById(sel.id), room = int.rooms.find((r) => r.id === t.room);
-        const pHost = h('div', { class: 'mapcard__terminal', 'data-terminal-panel': t.id });
-        showCompact(cHead(`NEURAL TERMINAL${room ? ` · BAY ${room.label}` : ''}`), pHost);
-        const tid = t.id;
+      if (sel.kind === 'terminal' || sel.kind === 'room') {
+        // room panel = the compact panel of the room's terminal (a room always has exactly one)
+        const t = sel.kind === 'terminal' ? terminalById(sel.id) : terminalForRoom(spine.interior, sel.id);
+        if (!t) { hideCompact(); return; }
+        const pHost = h('div', { class: 'mapcard__terminal', 'data-terminal-panel': t.id, 'data-room-panel': t.room });
+        showCompact(pHost);
+        const key = sel.kind + sel.id;
         panelModule().then((fn) => {
-          if (dead || !compact.contains(pHost) || sel?.id !== tid) return;
+          if (dead || !compact.contains(pHost) || sel?.kind + sel?.id !== key) return;
           if (!fn) { pHost.append(h('div', { class: 'mapcard__reason mapcard__reason--dim' }, `${t.code} · ${t.name.toUpperCase()} — terminal systems unavailable.`)); return; }
-          try { const c = fn(pHost, tid, ctx); if (typeof c === 'function') facCleanup = c; }
+          try { const c = fn(pHost, t.id, ctx, { onFacility: (id) => select({ kind: 'facility', id }, true) }); if (typeof c === 'function') facCleanup = c; }
           catch { pHost.append(h('div', { class: 'mapcard__reason mapcard__reason--dim' }, 'Terminal systems unavailable.')); }
         });
         return;
@@ -147,12 +150,14 @@ export default {
       }
       const ty = facilityType(node.type);
       const room = int.rooms.find((r) => r.id === node.room);
+      const backTo = room ? terminalForRoom(spine.interior, room.id) : null;
       const fHost = h('div', { class: 'mapcard__facility', 'data-facility-card': node.id });
       showCompact(
         cHead(node.code, node.name),
         h('div', { class: 'mapcard__dest' }, `${ty ? ty.label.toUpperCase() : cap(node.type)}${room ? ` · BAY ${room.label}` : ''}`),
         h('p', { class: 'mapcard__desc' }, node.desc),
         h('div', { class: 'mapcard__action' }, moveBtn, notIn),
+        backTo ? h('button', { class: 'mapcard__btn mapcard__btn--back', type: 'button', 'data-room-back': room.id, onclick: () => select({ kind: 'terminal', id: backTo.id }, true) }, `◂ ${backTo.code}`) : null,
         fHost);
       const myId = node.id;
       cardModule().then((fn) => {
@@ -169,8 +174,8 @@ export default {
       if (spineId && sel && (sel.kind === 'facility' || sel.kind === 'gate')) {
         const loc = playerLocation(s);
         sig = `${sel.kind}:${sel.id}|${loc.area === spineId ? loc.node : '-'}`;
-      } else if (spineId && sel && sel.kind === 'terminal') {
-        sig = `terminal:${sel.id}`; // the panel is live (ui/live) — never rebuilt on state changes
+      } else if (spineId && sel && (sel.kind === 'terminal' || sel.kind === 'room')) {
+        sig = `${sel.kind}:${sel.id}`; // the panel is live (ui/live) — never rebuilt on state changes
       } else if (!spineId && sel && sel.kind === 'access') {
         const chk = canEnter(s, { accessId: sel.id });
         sig = `access:${sel.id}|${chk.ok ? 1 : chk.error}|${busy ? 1 : 0}`;

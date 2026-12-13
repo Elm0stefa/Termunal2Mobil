@@ -222,7 +222,7 @@ test('v3 fixture (real 0.3.0 export) loads via the save manager, keeps progress,
   const old = JSON.parse(raw).state;
   assert.ok(old.uplink.connections >= 1 && old.shop.shelves.some(Boolean) && old.upgrades.shelf === 1, 'fixture has real progress');
   const st = memoryStorage({ 't2m.save': raw });
-  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
+  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.7.0', migrations });
   const s = m.load();
   assert.ok(s);
   assert.deepEqual(s.player, { area: 'macro', node: 'ms1_gw' });
@@ -237,7 +237,7 @@ test('v3 fixture (real 0.3.0 export) loads via the save manager, keeps progress,
 test('v1 and v2 fixtures chain all the way to schema 6', () => {
   for (const f of ['save-v1-m0.json', 'save-v2-m1.json']) {
     const st = memoryStorage({ 't2m.save': fixture(f) });
-    const s = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations }).load();
+    const s = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.7.0', migrations }).load();
     assert.ok(s, f);
     assert.deepEqual(s.player, { area: 'macro', node: 'ms1_gw' }, f);
     assert.ok(s.codex && s.uplink && s.world, f);
@@ -247,7 +247,7 @@ test('v1 and v2 fixtures chain all the way to schema 6', () => {
 });
 
 test('a v4 save with a player inside a Spine round-trips', () => {
-  const m = createSaveManager({ storage: memoryStorage(), key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
+  const m = createSaveManager({ storage: memoryStorage(), key: 't2m.save', schema: 6, gameVersion: '0.7.0', migrations });
   const s = fresh(); enterSpine(s, { accessId: 'ms1_gs' }); moveTo(s, { node: 'st_01' });
   m.save(s);
   assert.deepEqual(m.load(), s);

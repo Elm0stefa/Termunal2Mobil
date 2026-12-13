@@ -191,3 +191,27 @@
 .placeholder__title { color: var(--c-amber); letter-spacing: 0.14em; }
 .placeholder__chan { color: var(--c-text); letter-spacing: 0.08em; }
 .dest-bar__lead { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+
+/* Mod0007: compact terminal panel (stacked, ~160px column; no decorative boxes) */
+.mapview__compact .termpanel { gap: 3px; }
+.mapview__compact .termpanel > .region { gap: 3px; }
+.termpanel__kicker { font-size: 10px; letter-spacing: .12em; color: var(--c-dim); white-space: nowrap; }
+.mapview__compact .termpanel__head { gap: 6px; }
+.termpanel__code { font-size: 13px; letter-spacing: .06em; line-height: 1.15; }
+.mapview__compact .termpanel__name { font-size: 11px; letter-spacing: .1em; color: var(--c-dim); line-height: 1.15; }
+.mapview__compact .termpanel__class { font-size: 10px; letter-spacing: .12em; }
+.termpanel__none { font-size: 11px; letter-spacing: .12em; color: var(--c-dim); }
+.termpanel__desc { margin: 0; font-size: 10px; line-height: 1.25; color: var(--c-dim); }
+.termpanel__fac { display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-1); background: none; border: 0; border-top: 1px solid var(--c-dim); color: var(--c-text); font: inherit; font-size: 11px; letter-spacing: .04em; text-align: left; cursor: pointer; touch-action: manipulation; }
+.termpanel__fac:active { background: rgba(57, 255, 106, .18); }
+.mapview__compact .termpanel__status { justify-content: flex-start; }
+.mapview__compact .termchan { padding: 0; border: 0; background: none; gap: 3px; }
+.mapview__compact .termchan.is-linked { border: 0; }
+.mapview__compact .termchan__id { flex: 1 1 100%; }
+.mapview__compact .termchan__code { font-size: 10px; letter-spacing: .1em; }
+.mapview__compact .termchan__label { font-size: 12px; }
+.mapview__compact .termchan > .btns { display: flex; gap: 4px; }
+.mapview__compact .termchan > .btns .btn { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 11px; letter-spacing: .04em; }
+.mapview__compact .termchan > .btn, .mapview__compact .termpanel .termbtn { padding: 0 var(--s-2); font-size: 11px; }
+.mapview__compact .termpanel__ops { display: flex; flex-direction: column; gap: 4px; }
+.mapview__compact .termpanel .tag { font-size: 10px; letter-spacing: .05em; padding: 1px 4px; max-width: 100%; }

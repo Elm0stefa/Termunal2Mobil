@@ -79,3 +79,12 @@ DATUM (`core/datum.js`, catalogue in `data/datum.js`) records what gameplay actu
 - `mergeDatum` (union of events by id, per-origin max, LWW) is idempotent, commutative and associative, which is the basis for future multiplayer and shared-world sync. Transport and identity issuance are not built.
 - The actor id is derived deterministically from `meta.createdAt` (no rng use). `record` never throws, and every hook is a no-op on a missing or damaged datum. Gameplay output is identical with or without DATUM (balance sim diff is empty).
 - Schema 6; migration 5->6 adds `datum` with a single `datum.genesis` event. `ensureDatum` repairs the shape on load.
+
+## D29 — Rooms are selectable; one Neural Terminal per room
+- Tapping anywhere inside a room rect selects it (`data/interiors/index.js#roomAt`).
+- Hit priority: glyphs (gate, facility, terminal) first, then the room, then hall or empty space, which clears the selection. Room selection never moves the player and never touches macro corridors or Spines.
+- Every room owns exactly one terminal (`terminalForRoom`; a unit test enforces it). Existing ids and codes are kept (Kestrel NT-0417, Magpie NT-0522, Cinder NT-0630); only their positions moved, to the door-side corner the user drew.
+- New `bay` terminals (NT-0401 Wren, NT-0433 Heron, NT-0448 Lark, NT-0462 Finch, NT-0505 Rook, NT-0514 Tally) have no channels and show NO SERVICES.
+- Identity is data, and saves store only ids, so there is no schema change (still 6) and DATUM records are untouched.
+- Future room operations (power, repair, terminal upgrades) plug into `ui/rooms/operations.js#registerRoomOperation`. No operations are registered.
+- The terminal panel became a narrow top-right column (`clamp(140px, 18%, 170px)`), so the plan docks into a larger area.

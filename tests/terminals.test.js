@@ -2,23 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createInitialState } from '../public/js/core/state.js';
-import { TERMINALS, terminalById, terminalsIn, channelOf } from '../public/js/data/terminals.js';
+import { TERMINALS, terminalById, terminalsIn, channelOf, terminalForRoom } from '../public/js/data/terminals.js';
 import { inRange, terminalsInRange, terminalStatus, routeTo } from '../public/js/core/terminals.js';
 import { connect, disconnect, linkInfo, enforceRange, activeLocation } from '../public/js/core/uplink.js';
 import { moveTo, exitSpine, enterSpine } from '../public/js/core/movement.js';
-import { nodeIn, interiorById } from '../public/js/data/interiors/index.js';
+import { nodeIn, interiorById, roomAt, roomById } from '../public/js/data/interiors/index.js';
 import { v4ToV5, migrations } from '../public/js/core/migrations.js';
 import { createSaveManager } from '../public/js/core/save.js';
 import { simulate } from '../public/js/core/sim.js';
+import { registerRoomOperation, unregisterRoomOperation, roomOperations, allRoomOperations } from '../public/js/ui/rooms/operations.js';
 import { memoryStorage } from './helpers.js';
 
 const fresh = () => createInitialState({ now: 1 });
 const at = (s, node, area = 'market_spine') => { s.player = { area, node }; return s; };
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
-test('terminal data: three terminals, nodeIn resolves them, local channel has no location', () => {
-  assert.deepEqual(TERMINALS.map((t) => t.code), ['NT-0417', 'NT-0522', 'NT-0630']);
-  assert.equal(terminalsIn('market_spine').length, 3);
+test('terminal data: nine terminals, nodeIn resolves them, local channel has no location', () => {
+  assert.deepEqual(TERMINALS.slice(0, 3).map((t) => t.code), ['NT-0417', 'NT-0522', 'NT-0630'], 'existing identities first');
+  assert.equal(TERMINALS.length, 9);
+  assert.equal(terminalsIn('market_spine').length, 9);
   assert.equal(terminalsIn('macro').length, 0);
   const interior = interiorById('market_spine');
   for (const t of TERMINALS) assert.ok(nodeIn(interior, t.id), t.id);
@@ -155,7 +157,7 @@ test('v4 fixture (real 0.4.0 save) loads, keeps progress, closes the link, backs
   assert.equal(old.schema, 4); assert.equal(old.gameVersion, '0.4.0');
   assert.equal(old.state.uplink.active, 'shop_network', 'fixture had a live link');
   const st = memoryStorage({ 't2m.save': raw });
-  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.6.0', migrations });
+  const m = createSaveManager({ storage: st, key: 't2m.save', schema: 6, gameVersion: '0.7.0', migrations });
   const s = m.load();
   assert.ok(s);
   for (const k of ['economy', 'inventory', 'shop', 'stats', 'codex', 'time', 'player', 'world', 'upgrades', 'rng']) assert.deepEqual(s[k], old.state[k], `${k} preserved`);
@@ -170,4 +172,83 @@ test('v4 fixture (real 0.4.0 save) loads, keeps progress, closes the link, backs
   assert.equal(st.getItem('t2m.save.pre-v6'), raw, 'backup kept');
   for (let i = 0; i < 200; i++) simulate(s, 100);
   assert.ok(s.time.ticks > old.state.time.ticks);
+});
+
+// ---- Mod0007: one terminal per room, roomAt, bay terminals, operations registry ----
+const MS = interiorById('market_spine');
+
+test('mod7: every room has exactly one terminal, inside its rect; ids/codes unique; identities unchanged', () => {
+  for (const r of MS.rooms) {
+    const ts = TERMINALS.filter((t) => t.area === 'market_spine' && t.room === r.id);
+    assert.equal(ts.length, 1, `${r.id} has exactly one terminal`);
+    const { x, y } = ts[0].pos;
+    assert.ok(x > r.rect.x && x < r.rect.x + r.rect.w && y > r.rect.y && y < r.rect.y + r.rect.h, `${ts[0].code} inside ${r.id}`);
+    assert.equal(terminalForRoom('market_spine', r.id), ts[0]);
+  }
+  assert.equal(TERMINALS.length, MS.rooms.length);
+  assert.equal(new Set(TERMINALS.map((t) => t.id)).size, TERMINALS.length);
+  assert.equal(new Set(TERMINALS.map((t) => t.code)).size, TERMINALS.length);
+  const id = (i) => { const t = terminalById(i); return [t.code, t.name, t.room]; };
+  assert.deepEqual(id('nt_kestrel'), ['NT-0417', 'Kestrel', 'bay_n2']);
+  assert.deepEqual(id('nt_magpie'), ['NT-0522', 'Magpie', 'bay_s4']);
+  assert.deepEqual(id('nt_cinder'), ['NT-0630', 'Cinder', 'bay_s3']);
+  assert.equal(terminalForRoom('market_spine', 'nope'), null);
+});
+
+test('mod7: roomAt hits inside/edges, misses halls and the gaps between rooms', () => {
+  assert.equal(roomAt(MS, { x: 8, y: 5 }).id, 'bay_n1');
+  assert.equal(roomAt(MS, { x: 70, y: 21 }).id, 'bay_s4');
+  assert.equal(roomAt(MS, { x: 2, y: 2 }).id, 'bay_n1', 'corner is inside');
+  assert.equal(roomAt(MS, { x: 14, y: 9 }).id, 'bay_n1', 'far corner (inclusive edge)');
+  for (const r of MS.rooms) assert.equal(roomAt(MS, { x: r.rect.x + r.rect.w / 2, y: r.rect.y + r.rect.h / 2 }).id, r.id, `centre of ${r.id}`);
+  assert.equal(roomAt(MS, { x: 40, y: 12 }), null, 'concourse');
+  assert.equal(roomAt(MS, { x: 40, y: 4 }), null, 'dock shaft');
+  assert.equal(roomAt(MS, { x: 20, y: 20 }), null, 'freight shaft');
+  assert.equal(roomAt(MS, { x: 15, y: 5 }), null, 'gap between N1 and N2');
+  assert.equal(roomAt(MS, { x: -1, y: -1 }), null, 'outside');
+  assert.equal(roomById(MS, 'bay_s2').label, 'S2');
+  assert.equal(roomById(MS, 'zz'), null);
+});
+
+test('mod7: range is per room for the new terminals; bay terminal has no channels and connect fails cleanly', () => {
+  const s = fresh();
+  at(s, 'nt_wren'); assert.equal(inRange(s, 'nt_wren'), true, 'node itself');
+  at(s, 'bay_n1'); assert.equal(inRange(s, 'nt_wren'), false, 'room id is not a node');
+  at(s, 'concourse'); assert.equal(inRange(s, 'nt_wren'), false);
+  at(s, 'st_01'); assert.equal(inRange(s, 'nt_lark'), true, 'same room as the facility');
+  assert.equal(inRange(s, 'nt_heron'), false);
+  at(s, 'rc_01'); assert.equal(inRange(s, 'nt_tally'), true);
+  assert.equal(inRange(s, 'nt_rook'), false);
+  at(s, 'nt_rook'); assert.equal(terminalStatus(s, 'nt_rook'), 'in_range');
+  assert.deepEqual(terminalById('nt_rook').channels, []);
+  const before = JSON.stringify(s.uplink), evBefore = s.datum.events.length;
+  const r = connect(s, { terminalId: 'nt_rook' });
+  assert.equal(r.ok, false); assert.ok(r.error);
+  assert.equal(connect(s, { terminalId: 'nt_rook', channelId: 'x' }).ok, false);
+  assert.equal(JSON.stringify(s.uplink), before, 'state untouched');
+  assert.equal(s.datum.events.length, evBefore, 'no DATUM event on a failed connect');
+});
+
+test('mod7: DATUM link/cut still record on the existing terminals', () => {
+  const s = at(fresh(), 'nt_magpie');
+  assert.equal(connect(s, { terminalId: 'nt_magpie', channelId: 'sz' }).ok, true);
+  assert.equal(disconnect(s).ok, true);
+  const kinds = s.datum.events.map((e) => `${e.kind}:${e.subject}`);
+  assert.deepEqual(kinds.filter((k) => k.startsWith('uplink.')), ['uplink.link:terminal:nt_magpie', 'uplink.cut:terminal:nt_magpie']);
+});
+
+test('mod7: room operations registry is empty by default; ops appear only while available', () => {
+  assert.deepEqual(allRoomOperations(), []);
+  const s = at(fresh(), 'nt_wren'), room = roomById(MS, 'bay_n1'), t = terminalById('nt_wren');
+  assert.deepEqual(roomOperations(s, room, t), []);
+  let ran = null;
+  registerRoomOperation({ id: 'test.power', label: 'POWER', available: (st, r) => r.id === 'bay_n1' && st.economy.credits > 0, run: (ctx, r, tt) => { ran = [r.id, tt.id]; } });
+  try {
+    assert.deepEqual(roomOperations(s, room, t).map((o) => o.id), ['test.power']);
+    assert.deepEqual(roomOperations(s, roomById(MS, 'bay_n2'), terminalById('nt_kestrel')), [], 'not available in another room');
+    s.economy.credits = 0; assert.deepEqual(roomOperations(s, room, t), []);
+    s.economy.credits = 5; roomOperations(s, room, t)[0].run({}, room, t); assert.deepEqual(ran, ['bay_n1', 'nt_wren']);
+    assert.throws(() => registerRoomOperation({ id: 'bad' }));
+  } finally { unregisterRoomOperation('test.power'); }
+  assert.deepEqual(allRoomOperations(), []);
 });
