@@ -1,8 +1,12 @@
 // Pure viewport math for the map (DOM-free). World units = grid cells; screen units = CSS px.
 // zoom is RELATIVE to "fit" (1 = whole world fits the screen). scale = px per world unit = fit * zoom.
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const insets = (p) => (typeof p === 'number' ? { l: p, r: p, t: p, b: p } : { l: p.l || 0, r: p.r || 0, t: p.t || 0, b: p.b || 0 });
+// Macro map: the user may zoom out to 25% of the fitted view.
+export const MIN_ZOOM_MACRO = 0.25;
 
-export function createViewport({ worldW, worldH, screenW = 1, screenH = 1, minZoom = 1, maxZoom = 8, margin = 96, homeMaxZoom = 1, home = null, pad = 0 } = {}) {
+export function createViewport({ worldW, worldH, screenW = 1, screenH = 1, minZoom = 1, maxZoom = 8, margin = 96, homeMaxZoom = 1, home = null, pad = 0, insetR = 0 } = {}) {
+  // insetR: screen px on the right kept clear (control column): home view centres / covers in the remaining width.
   // pad: screen px kept clear on each side at fit zoom (e.g. for overlay controls).
   // home: world point reset() centres on (default: world centre).
   // homeMaxZoom > 1: reset() zooms toward "cover" (fills a tall/wide screen) up to this factor, centred on the world.
@@ -28,11 +32,11 @@ export function createViewport({ worldW, worldH, screenW = 1, screenH = 1, minZo
   function center(z = 1) {
     zoom = clamp(z, minZoom, maxZoom);
     const hx = home ? home.x : worldW / 2, hy = home ? home.y : worldH / 2;
-    tx = sw / 2 - hx * scale();
+    tx = (sw - insetR) / 2 - hx * scale();
     ty = sh / 2 - hy * scale();
     clampPan();
   }
-  const homeZoom = () => Math.min(homeMaxZoom, Math.max(sw / worldW, sh / worldH) / fitScale());
+  const homeZoom = () => Math.min(homeMaxZoom, Math.max((sw - insetR) / worldW, sh / worldH) / fitScale());
   center();
 
   const api = {
@@ -73,15 +77,18 @@ export function createViewport({ worldW, worldH, screenW = 1, screenH = 1, minZo
       return api.state();
     },
     // Pure: the view {zoom,tx,ty,scale} that centres world rect {x,y,w,h} on screen, `p` px clear on every side.
+    // p: number (same on every side) or insets { l, r, t, b } (e.g. a right inset keeps the control column clear).
     fitRect(rect, p = pad) {
-      const f = Math.max(1e-6, Math.min(Math.max(1, sw - 2 * p) / rect.w, Math.max(1, sh - 2 * p) / rect.h));
-      return { zoom: f / fitScale(), scale: f, tx: sw / 2 - (rect.x + rect.w / 2) * f, ty: sh / 2 - (rect.y + rect.h / 2) * f };
+      const i = insets(p);
+      const f = Math.max(1e-6, Math.min(Math.max(1, sw - i.l - i.r) / rect.w, Math.max(1, sh - i.t - i.b) / rect.h));
+      const cx = i.l + Math.max(1, sw - i.l - i.r) / 2, cy = i.t + Math.max(1, sh - i.t - i.b) / 2;
+      return { zoom: f / fitScale(), scale: f, tx: cx - (rect.x + rect.w / 2) * f, ty: cy - (rect.y + rect.h / 2) * f };
     },
     // Pure: the home view (what reset() produces) without applying it.
     homeView() {
       const z = clamp(homeZoom(), minZoom, maxZoom), s = fitScale() * z;
       const hx = home ? home.x : worldW / 2, hy = home ? home.y : worldH / 2;
-      return { zoom: z, scale: s, tx: sw / 2 - hx * s, ty: sh / 2 - hy * s };
+      return { zoom: z, scale: s, tx: (sw - insetR) / 2 - hx * s, ty: sh / 2 - hy * s };
     },
   };
   return api;

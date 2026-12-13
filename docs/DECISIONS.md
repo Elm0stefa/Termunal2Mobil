@@ -58,3 +58,15 @@ An interior is the sector rect times an integer scale (Market Spine: 20x7 x4 = 8
 ## D23 — Landscape-first with a rotate overlay
 The game is designed for phones held sideways: manifest `orientation: landscape`, an orientation-lock attempt on the first gesture when installed, and a CSS-only full-screen rotate overlay for touch phones in portrait (`(orientation: portrait) and (pointer: coarse) and (max-width: 820px)`). Landscape phones (`max-height: 540px`) get a left rail, a 40px status bar (the SYS button keeps a 44px hit area by overhanging the bar) and two-column panels. Desktop is unchanged.
 
+
+## D24 — Physical Uplink: Neural Terminals
+An Uplink now needs a physical Neural Terminal in range. Terminals (`data/terminals.js`) have their own identity (`NT-0417 Kestrel`), separate from network destinations (`SN-01`); they live in an area/room at a local position and list channels `{code, location|null, iface}`. "In range" means the player stands on the terminal node or on any node in the same room (`core/terminals.js#inRange`), which is reusable for any future Spine or level. A link is the pair `(terminal, channel)`; `state.uplink.active` still holds the network location id (null for local facility channels) so M1.1 code keeps working. Every move re-checks range (`enforceRange`), so walking away cuts the link. The simulation is unaffected: the link still gates interaction only (D12).
+
+## D25 — Interface routing by channel
+The interface that RADIO shows after linking is chosen by `channel.iface` through the existing destination registry (`registerDestination`). Shop (`shop`) and Scavenge (`scavenge`) reuse the M1.1 bodies unchanged. An unregistered iface (today `forge` on NT-0630 Cinder) shows `ui/destinations/placeholder.js`. A future bar, black market or door interface is therefore one channel entry plus one module.
+
+## D26 — Schema 5
+`uplink` gains `terminal` and `channel`. Migration 4->5 closes any stored link (it would have no physical terminal) and keeps everything else, including the player location and `lastId`. A real 0.4.0 export is committed as `tests/fixtures/save-v4-mod4.json`; the raw old save is kept as `t2m.save.pre-v5`.
+
+## D27 — Map instrument: screen-space labels with declutter, compact chrome
+Labels stay in the untransformed overlay at a fixed screen size at every zoom (0.25x-8x). A pure greedy `declutter()` (`ui/map/declutter.js`) places labels in priority order and hides the ones that collide. It runs only when the view or selection changes. The order is: fixed obstacles (HUD) first, then YOU > selected > access > locations > sector names (code fallback) > corridor codes (only from 2.5x home, or when selected) > rulers. The interior also treats glyphs as obstacles. Chrome on landscape phones: the PWA runs fullscreen (no Android status bar), with a 28px status bar, a 56px icon rail, and 30px map controls with 44px hit areas. Selections on the macro map use a single bottom strip with one symbol action (no ✕ or CANCEL; tapping empty map dismisses it). This supersedes the 40px bar and big card in D23.

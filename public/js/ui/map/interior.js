@@ -1,12 +1,14 @@
 // Spine interior map (schematic floor plan). API: mountInterior(container, { spine, interior, getState, onSelect, onBack }).
 // Local units (data/interiors/*.js) -> one transformed <g>; labels, gates, facilities and the player live in a
-// screen-space overlay so they keep a constant size at any zoom. Selection = { kind: 'facility'|'gate', id } | null.
+// screen-space overlay so they keep a constant size at any zoom. Selection = { kind: 'facility'|'gate'|'terminal', id } | null.
 import { facilityType } from '../../data/facilities.js';
 import { nodeIn } from '../../data/interiors/index.js';
 import { playerLocation } from '../../core/movement.js';
 import { createViewport } from './viewport.js';
+import { terminalsIn } from '../../data/terminals.js';
+import { declutter, textBox, onScreen } from './declutter.js';
 import { attachGestures } from './gestures.js';
-import { animateView, SPINE_FIT_PAD } from './transition.js';
+import { animateView, SPINE_INSETS } from './transition.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs = {}, ...kids) => {
@@ -35,8 +37,11 @@ const outward = (g, size) => {
 };
 
 export function mountInterior(container, { spine, interior, getState, onSelect, onBack, selected = null } = {}) {
-  const vp = createViewport({ worldW: interior.size.w, worldH: interior.size.h, screenW: container.clientWidth || 1, screenH: container.clientHeight || 1, minZoom: 0.4, maxZoom: 8, pad: SPINE_FIT_PAD });
-  let touched = false, destroyed = false, raf = 0, anim = null, sel = selected, playerSig = '', player = null;
+  const vp = createViewport({ worldW: interior.size.w, worldH: interior.size.h, screenW: container.clientWidth || 1, screenH: container.clientHeight || 1, minZoom: 0.25, maxZoom: 8, pad: 0 });
+  let touched = false, destroyed = false, raf = 0, anim = null, sel = selected, playerSig = '', player = null, labelSig = '';
+  const vis = (el, on) => { if (el._v !== on) { el._v = on; el.setAttribute('visibility', on ? 'visible' : 'hidden'); } };
+  const homeView = () => vp.fitRect({ x: 0, y: 0, w: interior.size.w, h: interior.size.h }, SPINE_INSETS);
+  const applyHome = () => { vp.setState(homeView()); };
   container.classList.add('map', 'interior');
   container.dataset.interior = spine.id;
 
@@ -68,8 +73,8 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
 
   // ----- overlay layer -----
   const labels = [];
-  for (const hl of interior.halls) { const t = sv('text', { class: 'int__label int__label--hall', 'text-anchor': 'start' }, hl.label); overlay.append(t); labels.push({ t, rect: hl.rect, dx: 6, dy: -6, bottom: true, minW: hl.label.length * 8 + 12 }); } // bottom-left: keeps clear of gate labels
-  for (const r of interior.rooms) { const t = sv('text', { class: 'int__label int__label--room', 'text-anchor': 'start' }, r.label); overlay.append(t); labels.push({ t, rect: r.rect, dx: 5, dy: 12 }); }
+  for (const hl of interior.halls) { const t = sv('text', { class: 'int__label int__label--hall', 'text-anchor': 'start' }, hl.label); overlay.append(t); labels.push({ t, rect: hl.rect, dx: 6, dy: -6, bottom: true, minW: hl.label.length * 8 + 12, text: hl.label, prio: 5, fs: 9, ls: 0.1 }); } // bottom-left: keeps clear of gate labels
+  for (const r of interior.rooms) { const t = sv('text', { class: 'int__label int__label--room', 'text-anchor': 'start' }, r.label); overlay.append(t); labels.push({ t, rect: r.rect, dx: 5, dy: 12, text: r.label, prio: 4, fs: 10, ls: 0.1 }); }
 
   const gateEls = new Map();
   for (const gt of interior.gates) {
@@ -83,7 +88,7 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
       sv('text', { class: 'int__gate-label', x: lx, y: ly, 'text-anchor': anchor }, gt.code),
       sv('circle', { r: PICK_R, class: 'map__hit' }));
     overlay.append(g);
-    gateEls.set(gt.id, { gt, g });
+    gateEls.set(gt.id, { gt, g, lab: g.querySelector('.int__gate-label'), lx, ly, anchor });
   }
   const facEls = new Map();
   for (const f of interior.facilities) {
@@ -94,7 +99,20 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
       sv('text', { class: 'int__code', 'text-anchor': 'middle', y: 30 }, f.code),
       sv('circle', { r: PICK_R, class: 'map__hit' }));
     overlay.append(g);
-    facEls.set(f.id, { f, g });
+    facEls.set(f.id, { f, g, lab: g.querySelector('.int__code') });
+  }
+  // Neural Terminals: small screen + antenna glyph with 'NT' (distinct from the facility shapes).
+  const termEls = new Map();
+  for (const t of terminalsIn(spine.id)) {
+    const g = sv('g', { class: 'int__term', 'data-terminal': t.id, 'data-class': t.class },
+      sv('path', { d: 'M0 -6V-11', class: 'int__tant', fill: 'none' }),
+      sv('circle', { cy: -12.5, r: 1.8, class: 'int__tdot' }),
+      sv('rect', { x: -10, y: -6, width: 20, height: 13, rx: 1.5, class: 'int__tshape' }),
+      sv('text', { class: 'int__tabbr', 'text-anchor': 'middle', y: 3.5 }, 'NT'),
+      sv('text', { class: 'int__code', 'text-anchor': 'middle', y: -18 }, t.code),
+      sv('circle', { r: PICK_R, class: 'map__hit' }));
+    overlay.append(g);
+    termEls.set(t.id, { t, g, lab: g.querySelector('.int__code') });
   }
   const reticle = sv('path', { class: 'map__reticle', d: RET_PATH, fill: 'none' });
   reticle.style.display = 'none';
@@ -106,15 +124,16 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
   overlay.append(playerEl);
 
   // ----- HTML overlays -----
-  const back = html('button', 'int__back', '◂ MEGASTRUCTURE');
-  back.type = 'button';
+  const back = html('button', 'int__back', '◂');
+  back.type = 'button'; back.setAttribute('aria-label', 'Back to megastructure');
   back.addEventListener('click', () => onBack && onBack());
   back.addEventListener('pointerdown', (e) => e.stopPropagation());
   const strip = html('div', 'int__strip');
   const bar = html('div', 'int__bar');
   bar.append(back, strip);
   const mkBtn = (cls, label, aria, fn) => {
-    const b = html('button', `map__btn ${cls}`, label);
+    const b = html('button', `map__btn ${cls}`);
+    b.append(html('span', 'map__btn-vis', label));
     b.type = 'button'; b.setAttribute('aria-label', aria);
     b.addEventListener('click', fn);
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -137,7 +156,7 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
     const sig = `${inside ? loc.node : '-'}`;
     if (sig === playerSig) return;
     playerSig = sig;
-    strip.textContent = `${spine.code} · ${spine.name.toUpperCase()} · INTERIOR · YOU: ${inside ? loc.code : 'OUTSIDE'}`;
+    strip.textContent = `${spine.code} · ${inside ? 'YOU ' + loc.code : 'OUTSIDE'}`;
     player = inside ? { node: loc.node, pos: loc.local } : null;
     playerEl.style.display = inside ? '' : 'none';
     if (inside) {
@@ -146,6 +165,8 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
     }
     for (const { f, g } of facEls.values()) g.classList.toggle('is-here', inside && f.id === loc.node);
     for (const { gt, g } of gateEls.values()) g.classList.toggle('is-here', inside && gt.id === loc.node);
+    for (const { t, g } of termEls.values()) g.classList.toggle('is-here', inside && t.id === loc.node);
+    labelSig = '';
     schedule();
   }
   function schedule() { if (!raf && !destroyed) raf = requestAnimationFrame(frame); }
@@ -157,17 +178,48 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
     const st = vp.state();
     const [a, , , , e, f] = vp.matrix();
     world.setAttribute('transform', `matrix(${a} 0 0 ${a} ${e} ${f})`);
-    for (const { t, rect, dx, dy, bottom, minW = 30 } of labels) {
+    for (const { t, rect, dx, dy, bottom } of labels) {
       const p = vp.toScreen(rect.x, rect.y);
-      const hide = rect.w * st.scale < minW || rect.h * st.scale < 18 || p.x > st.screenW || p.y > st.screenH || p.x + rect.w * st.scale < 0;
       t.setAttribute('x', (p.x + dx).toFixed(1)); t.setAttribute('y', (p.y + dy + (bottom ? rect.h * st.scale : 0)).toFixed(1));
-      t.setAttribute('visibility', hide ? 'hidden' : 'visible');
     }
     for (const { gt, g } of gateEls.values()) place(g, gt.pos);
     for (const { f: fc, g } of facEls.values()) place(g, fc.pos);
+    for (const { t, g } of termEls.values()) place(g, t.pos);
     if (player) place(playerEl, player.pos);
     const sp = selPos();
+    placeLabels(st);
     if (sp) { reticle.setAttribute('transform', `translate(${sp.x.toFixed(1)} ${sp.y.toFixed(1)})`); reticle.style.display = ''; } else reticle.style.display = 'none';
+  }
+
+  // Greedy declutter, priority: YOU > selected > gates > facilities/terminals > rooms > halls (see declutter.js).
+  function placeLabels(st) {
+    const sig = `${st.scale.toFixed(4)}|${st.tx.toFixed(1)}|${st.ty.toFixed(1)}|${st.screenW}|${st.screenH}|${sel ? sel.kind + sel.id : ''}|${playerSig}`;
+    if (sig === labelSig) return;
+    labelSig = sig;
+    const W = st.screenW, H = st.screenH, items = [];
+    const isSel = (id) => sel && sel.id === id;
+    if (player) { const p = vp.toScreen(player.pos.x, player.pos.y); items.push({ id: 'you', prio: 0, boxes: [onScreen(textBox('YOU', p.x + 10, p.y - 22, { fs: 10, adv: 0.64 }), W, H)] }); }
+    for (const { gt, lx, ly, anchor } of gateEls.values()) {
+      const p = vp.toScreen(gt.pos.x, gt.pos.y);
+      items.push({ id: 'g:' + gt.id, prio: isSel(gt.id) ? 1 : 2, boxes: [onScreen(textBox(gt.code, p.x + lx, p.y + ly, { fs: 10, anchor }), W, H)] });
+    }
+    for (const { f } of facEls.values()) { const p = vp.toScreen(f.pos.x, f.pos.y); items.push({ id: 'f:' + f.id, prio: isSel(f.id) ? 1 : 3, boxes: [onScreen(textBox(f.code, p.x, p.y + 30, { fs: 10, anchor: 'middle' }), W, H)] }); }
+    for (const { t } of termEls.values()) { const p = vp.toScreen(t.pos.x, t.pos.y); items.push({ id: 't:' + t.id, prio: isSel(t.id) ? 1 : 3, boxes: [onScreen(textBox(t.code, p.x, p.y - 18, { fs: 10, anchor: 'middle' }), W, H)] }); }
+    labels.forEach((L, i) => {
+      const { rect, dx, dy, bottom, minW = 30, text, prio, fs, ls } = L;
+      const p = vp.toScreen(rect.x, rect.y), w = rect.w * st.scale, hh = rect.h * st.scale;
+      const b = (w < minW || hh < 18) ? null : onScreen(textBox(text, p.x + dx, p.y + dy + (bottom ? hh : 0), { fs, ls }), W, H);
+      items.push({ id: 'l:' + i, prio, boxes: [b] });
+    });
+    // glyphs are obstacles too (placed before any label)
+    for (const { f } of facEls.values()) { const p = vp.toScreen(f.pos.x, f.pos.y); items.push({ id: 'fg:' + f.id, prio: 0.5, boxes: [{ x: p.x - 17, y: p.y - 17, w: 34, h: 34 }] }); }
+    for (const { t } of termEls.values()) { const p = vp.toScreen(t.pos.x, t.pos.y); items.push({ id: 'tg:' + t.id, prio: 0.5, boxes: [{ x: p.x - 11, y: p.y - 15, w: 22, h: 23 }] }); }
+    const res = declutter(items);
+    vis(playerEl.querySelector('.map__player-label'), res.get('you') >= 0);
+    for (const { gt, lab } of gateEls.values()) vis(lab, res.get('g:' + gt.id) >= 0);
+    for (const { f, lab } of facEls.values()) vis(lab, res.get('f:' + f.id) >= 0);
+    for (const { t, lab } of termEls.values()) vis(lab, res.get('t:' + t.id) >= 0);
+    labels.forEach((L, i) => vis(L.t, res.get('l:' + i) >= 0));
   }
   function selPos() {
     if (!sel) return null;
@@ -177,17 +229,18 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
 
   const same = (a, b) => (a ? a.kind + ':' + a.id : '') === (b ? b.kind + ':' + b.id : '');
   function select(next, fromUser = false) {
-    if (next && !(next.kind === 'facility' ? facEls : gateEls).has(next.id)) next = null;
+    if (next && !(next.kind === 'facility' ? facEls : next.kind === 'terminal' ? termEls : gateEls).has(next.id)) next = null;
     const changed = !same(next, sel);
     sel = next || null;
     container.dataset.selectedKind = sel?.kind || '';
     container.dataset.selectedId = sel?.id || '';
     for (const { f, g } of facEls.values()) g.classList.toggle('is-selected', sel?.kind === 'facility' && f.id === sel.id);
     for (const { gt, g } of gateEls.values()) g.classList.toggle('is-selected', sel?.kind === 'gate' && gt.id === sel.id);
+    for (const { t, g } of termEls.values()) g.classList.toggle('is-selected', sel?.kind === 'terminal' && t.id === sel.id);
     schedule();
     if (fromUser && onSelect && (changed || sel)) onSelect(sel);
   }
-  function reset() { cancelAnim(); undockMemo = null; docked = null; vp.reset(); schedule(); }
+  function reset() { cancelAnim(); undockMemo = null; docked = null; applyHome(); schedule(); }
   // Card docking: shrink/shift the plan into the screen area the card leaves free so every marker stays tappable.
   let docked = null, undockMemo = null;
   function dock(d) {
@@ -201,13 +254,9 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
     }
     if (!undockMemo) undockMemo = vp.getState();
     docked = d;
-    const sw = st.screenW, sh = st.screenH;
-    const x0 = d.side === 'left' ? d.w + 16 : 8, x1 = d.side === 'left' ? sw - 8 : sw - d.w - 16;
-    const top = 60, bot = 16;
-    const s = Math.max(1e-6, Math.min((x1 - x0 - 24) / W, (sh - top - bot) / H));
-    const fit = st.scale / st.zoom;
-    const target = { zoom: s / fit, scale: s, tx: (x0 + x1) / 2 - W * s / 2, ty: top + (sh - top - bot) / 2 - H * s / 2 };
-    if (target.zoom > st.zoom) { target.zoom = st.zoom; target.scale = st.scale; target.tx = st.tx; target.ty = st.ty; }
+    // the card sits at the right, beside the control column: plan = the stage minus (controls + card), clear of the top bar
+    const target = vp.fitRect({ x: 0, y: 0, w: W, h: H }, { l: 10, r: 56 + d.w + 16, t: 52, b: 10 });
+    if (target.scale >= st.scale) { target.zoom = st.zoom; target.scale = st.scale; target.tx = st.tx; target.ty = st.ty; }
     animateTo(target, 180);
   }
   function cancelAnim() { if (anim) { anim.cancel(); anim = null; } }
@@ -222,6 +271,7 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
     let best = null, bd = PICK_R;
     for (const { f } of facEls.values()) { const q = vp.toScreen(f.pos.x, f.pos.y); const d = Math.hypot(q.x - p.x, q.y - p.y); if (d <= bd) { bd = d; best = { kind: 'facility', id: f.id }; } }
     for (const { gt } of gateEls.values()) { const q = vp.toScreen(gt.pos.x, gt.pos.y); const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = { kind: 'gate', id: gt.id }; } }
+    for (const { t } of termEls.values()) { const q = vp.toScreen(t.pos.x, t.pos.y); const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = { kind: 'terminal', id: t.id }; } }
     return best;
   }
   const detach = attachGestures(svg, vp, {
@@ -232,10 +282,11 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
   });
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
     const w = container.clientWidth, h = container.clientHeight;
-    if (w > 0 && h > 0) { vp.setScreen(w, h); if (!touched) vp.reset(); schedule(); }
+    if (w > 0 && h > 0) { vp.setScreen(w, h); if (!touched) applyHome(); schedule(); }
   }) : null;
   ro?.observe(container);
 
+  applyHome();
   refresh();
   select(sel);
   renderNow();
@@ -246,7 +297,7 @@ export function mountInterior(container, { spine, interior, getState, onSelect, 
     size: () => ({ w: container.clientWidth, h: container.clientHeight }),
     refresh, reset, animateTo, dock, docked: () => docked,
     viewport: vp,
-    homeView: () => vp.fitRect({ x: 0, y: 0, w: W, h: H }, SPINE_FIT_PAD),
+    homeView,
     isAnimating: () => !!anim,
     destroy() {
       destroyed = true;

@@ -5,9 +5,10 @@
 import { GRID, SECTORS, CORRIDORS, DETAILS } from '../../data/map.js';
 import { LOCATIONS, locationById } from '../../data/locations.js';
 import { locationStatus } from '../../core/uplink.js';
-import { createViewport, distToPolyline, pointInRect } from './viewport.js';
+import { createViewport, distToPolyline, pointInRect, MIN_ZOOM_MACRO } from './viewport.js';
+import { declutter, textBox, onScreen } from './declutter.js';
 import { attachGestures } from './gestures.js';
-import { animateView, SPINE_FIT_PAD } from './transition.js';
+import { animateView, SPINE_INSETS } from './transition.js';
 import { ACCESS_POINTS, spineById, CORRIDOR_INFO } from '../../data/spines.js';
 import { playerLocation } from '../../core/movement.js';
 
@@ -49,7 +50,7 @@ const RET_PATH = 'M-14 -8V-14H-8M8 -14H14V-8M14 8V14H8M-8 14H-14V8';
 
 export function mountMap(container, { getState, onSelect, selected: selectedInit = null, selectedId = null, startRect = null } = {}) {
   const id = ++uid;
-  const vp = createViewport({ worldW: GRID.w, worldH: GRID.h, screenW: container.clientWidth || 1, screenH: container.clientHeight || 1, minZoom: 1, maxZoom: 8, homeMaxZoom: 1.7, home: homePoint(), pad: 60 });
+  const vp = createViewport({ worldW: GRID.w, worldH: GRID.h, screenW: container.clientWidth || 1, screenH: container.clientHeight || 1, minZoom: MIN_ZOOM_MACRO, maxZoom: 8, homeMaxZoom: 1.7, home: homePoint(), pad: 8, insetR: 52 });
   let touched = false; // until the user moves the map, resizes re-home it
   let sel = selectedInit || (selectedId ? { kind: 'location', id: selectedId } : null);
   let destroyed = false;
@@ -59,10 +60,12 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
   let raf = 0;
   let statusSig = '';
   let cursor = null;
+  let labelSig = '';
+  const vis = (el, on) => { if (el._v !== on) { el._v = on; el.setAttribute('visibility', on ? 'visible' : 'hidden'); } };
 
   container.classList.add('map');
   container.dataset.selected = '';
-  if (startRect) { vp.setState(vp.fitRect(startRect, SPINE_FIT_PAD)); touched = true; }
+  if (startRect) { vp.setState(vp.fitRect(startRect, SPINE_INSETS)); touched = true; }
 
   // ---------- SVG ----------
   const hatchId = `map-hatch-${id}`;
@@ -104,10 +107,13 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
     if (s.kind === 'void') continue;
     const t = sv('text', { class: `map__label map__label--${s.status}`, 'text-anchor': 'start' });
     overlay.append(t);
-    sectorEls.push({ s, t });
+    sectorEls.push({ s, t, text: s.label, code: s.code });
   }
+  const corridorEls = [];
   for (const c of CORRIDORS) {
     world.append(sv('polyline', { points: c.points.map((p) => p.join(',')).join(' '), class: `map__corridor map__corridor--${c.status}`, fill: 'none', 'data-corridor': c.id }));
+    const info = CORRIDOR_INFO[c.id];
+    if (info) { const t = sv('text', { class: 'map__label map__label--corridor', 'text-anchor': 'middle' }, info.code); overlay.append(t); corridorEls.push({ c, t, code: info.code }); }
   }
   for (const d of DETAILS) {
     if (d.k === 'pylon') world.append(sv('rect', { x: d.x - 0.22, y: d.y - 0.22, width: 0.44, height: 0.44, class: 'map__detail map__detail--pylon' }));
@@ -152,7 +158,7 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
       sv('text', { class: 'map__access-label', x: 11, y: 18 }, a.code),
       sv('circle', { r: PICK_R, class: 'map__hit' }));
     accessLayer.append(g);
-    accessEls.set(a.id, { a, g });
+    accessEls.set(a.id, { a, g, label: g.querySelector('.map__access-label') });
   }
   overlay.append(accessLayer);
   const reticle = sv('path', { class: 'map__reticle', d: RET_PATH, fill: 'none' });
@@ -167,14 +173,13 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
   overlay.append(playerEl);
 
   // ---------- HTML overlays ----------
-  const chip = html('div', 'map__selchip');
-  chip.style.display = 'none';
-  let chipW = 0, chipText = '';
   const hud = html('div', 'map__hud');
   const hudZoom = html('span', 'map__hud-zoom'), hudCur = html('span', 'map__hud-cur'), hudSel = html('span', 'map__hud-sel');
   hud.append(hudZoom, hudCur, hudSel);
   const mkBtn = (cls, label, aria, fn) => {
-    const b = html('button', `map__btn ${cls}`, label);
+    // 44px hit area (the button) around a <=32px visible box (the inner span).
+    const b = html('button', `map__btn ${cls}`);
+    b.append(html('span', 'map__btn-vis', label));
     b.type = 'button'; b.setAttribute('aria-label', aria);
     b.addEventListener('click', fn);
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -185,16 +190,15 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
   controls.append(
     mkBtn('map__btn--zin', '+', 'Zoom in', () => { touched = true; vp.zoomAt(1.5); schedule(); }),
     mkBtn('map__btn--zout', '−', 'Zoom out', () => { touched = true; vp.zoomAt(1 / 1.5); schedule(); }),
-    mkBtn('map__btn--reset', '⌖', 'Recenter', () => reset()));
-  controls.lastChild.append(html('span', 'map__btn-txt', ' RECENTER'));
-  controls.append(mkBtn('map__btn--key', 'KEY', 'Toggle legend', () => tl.classList.toggle('is-key')));
+    mkBtn('map__btn--reset', '⌖', 'Recenter', () => reset()),
+    mkBtn('map__btn--key', '≡', 'Legend', () => tl.classList.toggle('is-key')));
   const legend = html('div', 'map__legend');
   for (const [k, t] of [['available', 'AVAILABLE'], ['locked', 'NO ROUTE'], ['unknown', 'UNKNOWN'], ['connected', 'CONNECTED']]) {
     legend.append(html('span', `map__chip map__chip--${k}`, t));
   }
   const tl = html('div', 'map__tl');
   tl.append(hud, legend);
-  container.append(svg, chip, tl, controls);
+  container.append(svg, tl, controls);
 
   // ---------- state / render ----------
   const statuses = () => {
@@ -239,27 +243,16 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
     const [a, , , , e, f] = vp.matrix();
     world.setAttribute('transform', `matrix(${a} 0 0 ${a} ${e} ${f})`);
     world.setAttribute('data-zoom', st.zoom.toFixed(2));
-    for (const { s, t } of sectorEls) {
-      const p = vp.toScreen(s.rect.x, s.rect.y);
-      const w = s.rect.w * st.scale;
-      const small = w < 92;
-      const txt = small ? s.code : s.label;
-      if (t.textContent !== txt) t.textContent = txt;
-      t.setAttribute('x', (p.x + 5).toFixed(1));
-      t.setAttribute('y', (p.y + 13).toFixed(1));
-      const hide = w < 34 || s.rect.h * st.scale < 20 || p.x > st.screenW || p.y > st.screenH || p.x + w < 0;
-      t.setAttribute('visibility', hide ? 'hidden' : 'visible');
-    }
     const stepX = st.scale * 4 < 26 ? 8 : 4;
-    for (const { v, t } of rulerX) {
-      const p = vp.toScreen(v, 0);
-      t.setAttribute('x', p.x.toFixed(1)); t.setAttribute('y', 11);
-      t.setAttribute('visibility', (v % stepX === 0 && p.x > 14 && p.x < st.screenW - 14) ? 'visible' : 'hidden');
+    for (const r of rulerX) {
+      const p = vp.toScreen(r.v, 0);
+      r.t.setAttribute('x', p.x.toFixed(1)); r.t.setAttribute('y', 11);
+      r.ok = r.v % stepX === 0 && p.x > 14 && p.x < st.screenW - 14; r.px = p.x; r.py = 11;
     }
-    for (const { v, t } of rulerY) {
-      const p = vp.toScreen(0, v);
-      t.setAttribute('x', 4); t.setAttribute('y', (p.y + 3).toFixed(1));
-      t.setAttribute('visibility', (p.y > 24 && p.y < st.screenH - 10 && p.x > -2) ? 'visible' : 'hidden');
+    for (const r of rulerY) {
+      const p = vp.toScreen(0, r.v);
+      r.t.setAttribute('x', 4); r.t.setAttribute('y', (p.y + 3).toFixed(1));
+      r.ok = p.y > 24 && p.y < st.screenH - 10 && p.x > -2; r.px = 4; r.py = p.y + 3;
     }
     for (const { l, g } of markers.values()) {
       const p = vp.toScreen(l.pos.x + 0.5, l.pos.y + 0.5);
@@ -274,8 +267,70 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
       playerEl.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
     }
     updateReticle();
-    updateChip();
+    placeLabels(st);
     hudZoom.textContent = `ZOOM ${Math.round(st.zoom * 100)}%`;
+  }
+
+  // Screen-space labels keep a constant size at every zoom; this decides WHICH ones are shown.
+  // Priority: YOU > selected > access points > locations > sector names (fallback: code) > corridor codes.
+  function placeLabels(st) {
+    const sig = `${st.scale.toFixed(4)}|${st.tx.toFixed(1)}|${st.ty.toFixed(1)}|${st.screenW}|${st.screenH}|${sel ? sel.kind + sel.id : ''}|${playerSig}|${statusSig}|${tl.offsetWidth}x${tl.offsetHeight}|${tl.classList.contains('is-key')}`;
+    if (sig === labelSig) return;
+    labelSig = sig;
+    const items = [];
+    const isSel = (kind, id) => sel && sel.kind === kind && sel.id === id;
+    const W = st.screenW, H = st.screenH;
+    // fixed obstacles first: the HUD chip / legend block (top-left); rulers are the LOWEST priority (hidden on collision)
+    if (tl.offsetWidth) items.push({ id: 'hud', prio: -2, boxes: [{ x: tl.offsetLeft, y: tl.offsetTop, w: tl.offsetWidth, h: tl.offsetHeight }] });
+    const showCorr = st.zoom >= 2.5 * vp.homeView().zoom;
+    if (player) {
+      const p = vp.toScreen(player.x, player.y);
+      items.push({ id: 'you', prio: 0, boxes: [onScreen(textBox(player.label, p.x + 11, p.y - 12, { fs: 10, adv: 0.64 }), W, H)] });
+    }
+    for (const { a, label } of accessEls.values()) {
+      const p = vp.toScreen(a.pos.x, a.pos.y);
+      items.push({ id: 'a:' + a.id, prio: isSel('access', a.id) ? 1 : 2, boxes: [onScreen(textBox(a.code, p.x + 11, p.y + 18, { fs: 9 }), W, H)] });
+    }
+    for (const { l, label } of markers.values()) {
+      const p = vp.toScreen(l.pos.x + 0.5, l.pos.y + 0.5);
+      items.push({ id: 'l:' + l.id, prio: isSel('location', l.id) ? 1 : 3, boxes: [onScreen(textBox(label.textContent, p.x + 14, p.y + 4, { fs: 11, ls: 0.06 }), W, H)] });
+    }
+    for (const { s, text, code } of sectorEls) {
+      const p = vp.toScreen(s.rect.x, s.rect.y), w = s.rect.w * st.scale, hh = s.rect.h * st.scale;
+      const fit = (str) => { const b = textBox(str, p.x + 5, p.y + 13, { fs: 10 }); return w >= b.w + 10 && hh >= 20 ? onScreen(b, W, H) : null; };
+      items.push({ id: 's:' + s.id, prio: isSel('region', s.id) ? 1 : 4, boxes: [fit(text), fit(code)] });
+    }
+    const corrPos = new Map();
+    for (const { c, code } of corridorEls) {
+      const pts = c.points.map(([x, y]) => vp.toScreen(x, y));
+      let best = 0, bl = -1;
+      for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); if (l > bl) { bl = l; best = i; } }
+      const mx = (pts[best].x + pts[best + 1].x) / 2, my = (pts[best].y + pts[best + 1].y) / 2 - 5;
+      corrPos.set(c.id, { x: mx, y: my });
+      items.push({ id: 'c:' + c.id, prio: isSel('corridor', c.id) ? 1 : 5, boxes: [(bl >= 40 && (showCorr || isSel('corridor', c.id))) ? onScreen(textBox(code, mx, my, { fs: 9, ls: 0.06, anchor: 'middle' }), W, H) : null] });
+    }
+    rulerX.forEach((r, i) => items.push({ id: 'rx' + i, prio: 6, boxes: [r.ok ? onScreen(textBox(pad2(r.v), r.px, r.py, { fs: 9, ls: 0.04, anchor: 'middle' }), W, H) : null] }));
+    rulerY.forEach((r, i) => items.push({ id: 'ry' + i, prio: 6, boxes: [r.ok ? onScreen(textBox(pad2(r.v), r.px, r.py, { fs: 9, ls: 0.04 }), W, H) : null] }));
+    const res = declutter(items);
+    rulerX.forEach((r, i) => vis(r.t, res.get('rx' + i) >= 0));
+    rulerY.forEach((r, i) => vis(r.t, res.get('ry' + i) >= 0));
+    vis(playerEl.querySelector('.map__player-label'), res.get('you') >= 0);
+    for (const { a, label } of accessEls.values()) vis(label, res.get('a:' + a.id) >= 0);
+    for (const { l, label } of markers.values()) vis(label, res.get('l:' + l.id) >= 0);
+    for (const { s, t, text, code } of sectorEls) {
+      const k = res.get('s:' + s.id);
+      if (k >= 0) {
+        const p = vp.toScreen(s.rect.x, s.rect.y), txt = k === 0 ? text : code;
+        if (t.textContent !== txt) t.textContent = txt;
+        t.setAttribute('x', (p.x + 5).toFixed(1)); t.setAttribute('y', (p.y + 13).toFixed(1));
+      }
+      vis(t, k >= 0);
+    }
+    for (const { c, t } of corridorEls) {
+      const k = res.get('c:' + c.id), q = corrPos.get(c.id);
+      if (k >= 0) { t.setAttribute('x', q.x.toFixed(1)); t.setAttribute('y', q.y.toFixed(1)); }
+      vis(t, k >= 0);
+    }
   }
   const selMarkerPos = () => {
     if (!sel) return null;
@@ -291,26 +346,6 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
   }
   const sectorOf = (id) => SECTORS.find((s) => s.id === id);
   const corridorOf = (id) => CORRIDORS.find((c) => c.id === id);
-  // Floating label chip next to the selected region / corridor.
-  function updateChip() {
-    if (!sel || (sel.kind !== 'region' && sel.kind !== 'corridor')) { chip.style.display = 'none'; return; }
-    const st = vp.state();
-    let x, y, below;
-    if (sel.kind === 'region') {
-      const r = sectorOf(sel.id).rect, a = vp.toScreen(r.x, r.y), b = vp.toScreen(r.x + r.w, r.y + r.h);
-      x = a.x; y = a.y - 30; below = b.y + 6;
-    } else {
-      const pts = corridorOf(sel.id).points.map(([px, py]) => vp.toScreen(px, py));
-      let best = 0, bl = -1;
-      for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); if (l > bl) { bl = l; best = i; } }
-      x = (pts[best].x + pts[best + 1].x) / 2 + 8; y = (pts[best].y + pts[best + 1].y) / 2 - 36; below = y + 56;
-    }
-    if (y < 30) y = Math.min(below, st.screenH - 32);
-    x = Math.max(4, Math.min(x, st.screenW - chipW - 4));
-    y = Math.max(4, Math.min(y, st.screenH - 30));
-    chip.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
-    chip.style.display = '';
-  }
   function updateHud() {
     let t = 'SEL --';
     if (sel?.kind === 'location') t = `SEL ${coordText(locationById(sel.id).pos)}`;
@@ -319,6 +354,7 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
     else if (sel?.kind === 'corridor') t = `SEL ${(CORRIDOR_INFO[sel.id] || { code: sel.id }).code}`;
     hudSel.textContent = t;
     hudCur.textContent = cursor ? `CUR ${coordText(cursor)}` : '';
+    schedule();
   }
 
   const same = (a, b) => (a ? a.kind + ':' + a.id : '') === (b ? b.kind + ':' + b.id : '');
@@ -345,13 +381,7 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
       hlLine.setAttribute('points', corridorOf(sel.id).points.map((p) => p.join(',')).join(' '));
       hlLine.style.display = '';
     } else hlLine.style.display = 'none';
-    if (sel?.kind === 'region' || sel?.kind === 'corridor') {
-      chipText = sel.kind === 'region' ? sectorChip(sectorOf(sel.id)) : corridorChip(corridorOf(sel.id));
-      chip.textContent = chipText;
-      chip.style.display = ''; chip.style.transform = 'translate(-999px,0)';
-      chipW = chip.offsetWidth || chipText.length * 7 + 16;
-    }
-    updateReticle(); updateChip(); updateHud();
+    updateReticle(); updateHud(); schedule();
     if (fromUser && onSelect && (changed || sel)) onSelect(sel);
   }
   function reset() { cancelAnim(); vp.reset(); schedule(); }
@@ -422,7 +452,7 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
     refresh,
     zoomBy: (f) => { vp.zoomAt(f); schedule(); },
     viewport: vp,
-    fitRect: (rect, pad = SPINE_FIT_PAD) => vp.fitRect(rect, pad),
+    fitRect: (rect, pad = SPINE_INSETS) => vp.fitRect(rect, pad),
     homeView: () => vp.homeView(),
     animateTo,
     animateHome: (ms) => animateTo(vp.homeView(), ms),
@@ -433,7 +463,7 @@ export function mountMap(container, { getState, onSelect, selected: selectedInit
       if (raf) cancelAnimationFrame(raf);
       ro?.disconnect();
       container.classList.remove('map');
-      svg.remove(); tl.remove(); controls.remove(); chip.remove();
+      svg.remove(); tl.remove(); controls.remove();
     },
   };
 }

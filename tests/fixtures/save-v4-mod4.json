@@ -1,0 +1,144 @@
+{
+  "format": "t2m-save",
+  "schema": 4,
+  "gameVersion": "0.4.0",
+  "savedAt": "2026-12-13T12:04:51.936Z",
+  "state": {
+    "meta": {
+      "createdAt": "2026-12-13T12:04:51.871Z",
+      "version": "0.4.0"
+    },
+    "time": {
+      "ticks": 810,
+      "playTimeMs": 81000
+    },
+    "economy": {
+      "credits": 500,
+      "lifetimeEarned": 0,
+      "lifetimeSpent": 0
+    },
+    "inventory": {
+      "capacity": 20,
+      "stacks": [
+        {
+          "itemId": "battery_cell",
+          "qty": 5
+        },
+        {
+          "itemId": "copper_coil",
+          "qty": 1
+        }
+      ]
+    },
+    "shop": {
+      "reputation": 10,
+      "shelves": [
+        null,
+        null,
+        null
+      ]
+    },
+    "scavenge": {
+      "active": null
+    },
+    "customers": {
+      "nextArrivalMs": 5356.592931337656,
+      "offers": [
+        {
+          "id": 2,
+          "itemId": "copper_coil",
+          "qty": 1,
+          "price": 8,
+          "expiresMs": 82900
+        }
+      ],
+      "nextOfferId": 3
+    },
+    "upgrades": {
+      "shelf": 0,
+      "stash": 0
+    },
+    "uplink": {
+      "active": "shop_network",
+      "lastId": "shop_network",
+      "connections": 1
+    },
+    "world": {
+      "discovered": []
+    },
+    "player": {
+      "area": "market_spine",
+      "node": "sh_01"
+    },
+    "codex": {
+      "items": {
+        "battery_cell": {
+          "firstSeenMs": 0,
+          "found": 5
+        },
+        "copper_coil": {
+          "firstSeenMs": 68000,
+          "found": 1
+        }
+      }
+    },
+    "stats": {
+      "itemsSold": 0,
+      "customersServed": 0,
+      "customersLost": 4,
+      "itemsScavenged": 2,
+      "runsCompleted": 1,
+      "offersAccepted": 0
+    },
+    "rng": {
+      "s": 411667212
+    },
+    "log": [
+      {
+        "t": 0,
+        "type": "info",
+        "text": "Uplink established: SN-01 Shop Network"
+      },
+      {
+        "t": 4000,
+        "type": "offer",
+        "text": "INCOMING OFFER: Battery Cell ¤13"
+      },
+      {
+        "t": 18700,
+        "type": "lost",
+        "text": "CLIENT Tinkerer dropped — no listings"
+      },
+      {
+        "t": 29000,
+        "type": "info",
+        "text": "Offer withdrawn: Battery Cell"
+      },
+      {
+        "t": 31400,
+        "type": "lost",
+        "text": "CLIENT Drifter dropped — no listings"
+      },
+      {
+        "t": 46300,
+        "type": "lost",
+        "text": "CLIENT Data Broker dropped — no listings"
+      },
+      {
+        "t": 57900,
+        "type": "offer",
+        "text": "INCOMING OFFER: Copper Coil Bundle ¤8"
+      },
+      {
+        "t": 68000,
+        "type": "scavenge",
+        "text": "Quick Sweep done: +2 items (Copper Coil Bundle, Battery Cell)"
+      },
+      {
+        "t": 73400,
+        "type": "lost",
+        "text": "CLIENT Bargain Hunter dropped — no listings"
+      }
+    ]
+  }
+}

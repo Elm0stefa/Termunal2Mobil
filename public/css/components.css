@@ -163,3 +163,31 @@
 .facard .kv dt, .facard .kv dd { font-size: var(--fs-xs); }
 .facard .hint { font-size: var(--fs-xs); }
 .facard .btns .btn { min-height: var(--tap); }
+
+/* Mod0005-B terminal panel */
+.termpanel { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.termpanel > .region { display: flex; flex-direction: column; gap: var(--s-2); }
+.termpanel__head { display: flex; align-items: center; gap: var(--s-2); color: var(--c-text); }
+.termpanel__id { min-width: 0; }
+.termpanel__name { font-size: var(--fs-sm); letter-spacing: 0.08em; overflow-wrap: anywhere; }
+.termpanel__class { font-size: var(--fs-xs); color: var(--c-dim); text-transform: uppercase; letter-spacing: 0.1em; }
+.termpanel__status { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.termglyph { flex: 0 0 auto; color: var(--c-text); }
+.termchan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2); border: 1px solid var(--c-dim); background: var(--c-surface-2); }
+.termchan__id { display: flex; flex-direction: column; min-width: 0; flex: 1 1 90px; }
+.termchan__code { font-size: var(--fs-xs); color: var(--c-dim); letter-spacing: 0.12em; }
+.termchan__label { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.termchan.is-linked { border-color: var(--c-text); }
+.termchan__ok { flex: 1 1 100%; font-size: var(--fs-xs); color: var(--c-text); letter-spacing: 0.08em; }
+.termchan > .btns { flex: 1 1 100%; }
+.termbtn { min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s-3); }
+.termhs { flex: 1 1 100%; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-2); cursor: pointer; }
+.termhs__lines { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); }
+.termhs__lines div::before { content: "> "; color: var(--c-dim); }
+.termhs__lines .is-ok { color: var(--c-text); }
+.dest-bar { align-items: center; }
+.dest-bar__glyph { display: inline-flex; color: var(--c-text); }
+.placeholder { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); text-align: center; padding: var(--s-4) var(--s-2); }
+.placeholder__title { color: var(--c-amber); letter-spacing: 0.14em; }
+.placeholder__chan { color: var(--c-text); letter-spacing: 0.08em; }
+.dest-bar__lead { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }

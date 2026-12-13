@@ -8,6 +8,8 @@ import { itemById } from '../../data/items.js';
 import { runById } from '../../data/scavenge.js';
 import { scrapItem, scrapValue, used } from '../../core/inventory.js';
 import { money, seconds } from '../format.js';
+import { terminalById } from '../../data/terminals.js';
+import { inRange } from '../../core/terminals.js';
 
 export function findFacility(id) {
   for (const interior of Object.values(INTERIORS)) {
@@ -20,6 +22,19 @@ export function findFacility(id) {
 const btn = (label, onclick, attrs = {}) => h('button', { class: 'btn btn--primary', type: 'button', onclick, ...attrs }, label);
 const line = (k, v, id) => [h('dt', {}, k), h('dd', id ? { id } : {}, v)];
 const kv = (...rows) => h('dl', { class: 'kv' }, rows.flat());
+// Uplink buttons point at the facility's physical Neural Terminal: link directly when in range, else locate it.
+function terminalBtn(ctx, tid, act) {
+  const t = terminalById(tid);
+  const go = () => {
+    if (inRange(ctx.store.get(), tid)) ctx.uplink.requestTerminal(tid);
+    else location.hash = `#/map/${t.area}/${tid}`;
+  };
+  return {
+    sig: (s) => (inRange(s, tid) ? '1' : '0') + (s.uplink.terminal || ''),
+    build: (s) => h('div', { class: 'btns' },
+      btn(inRange(s, tid) ? `LINK ${t.channels[0].code}` : `LOCATE ${t.code}`, go, { dataset: { facAct: act } })),
+  };
+}
 const openInv = () => { location.hash = '#/inv'; };
 
 const junkStacks = (s) => s.inventory.stacks
@@ -37,11 +52,7 @@ const HANDLERS = {
           line('REPUTATION', `${s.shop.reputation}/100`));
       },
     };
-    const actions = {
-      sig: null,
-      build: () => h('div', { class: 'btns' }, btn('UPLINK SN-01', () => ctx.uplink && ctx.uplink.request('shop_network'), { dataset: { facAct: 'uplink-shop' } })),
-    };
-    return [stats, actions];
+    return [stats, terminalBtn(ctx, 'nt_kestrel', 'uplink-shop')];
   },
   storage(ctx) {
     let fill, text;
@@ -86,7 +97,7 @@ const HANDLERS = {
   smelter() {
     return [{
       sig: null,
-      build: () => [h('div', { class: 'tag tag--warn', dataset: { facStatus: 'offline' } }, 'OFFLINE — furnace cold'), h('p', { class: 'hint' }, 'No operator interface. Information only.')],
+      build: () => [h('div', { class: 'tag tag--warn', dataset: { facStatus: 'offline' } }, 'OFFLINE — furnace cold'), h('p', { class: 'hint' }, 'No operator interface here. Furnace control: NT-0630 Cinder (local channel FC-01).')],
     }];
   },
   scavenging(ctx) {
@@ -101,7 +112,6 @@ const HANDLERS = {
           remain = h('span', {});
           body.push(h('div', { class: 'meter-label' }, h('span', {}, `RUN: ${runById(a.runId).name}`), remain), h('div', { class: 'meter' }, bar));
         } else { bar = remain = null; body.push(h('p', { class: 'hint' }, 'CREW STANDBY. No run active.')); }
-        body.push(h('div', { class: 'btns' }, btn('UPLINK SZ-03', () => ctx.uplink && ctx.uplink.request('scavenge_zone'), { dataset: { facAct: 'uplink-scav' } })));
         return body;
       },
       patch(s) {
@@ -110,7 +120,7 @@ const HANDLERS = {
         bar.style.width = `${Math.min(100, (a.elapsedMs / a.durationMs) * 100)}%`;
         remain.textContent = seconds(a.durationMs - a.elapsedMs);
       },
-    }];
+    }, terminalBtn(ctx, 'nt_magpie', 'uplink-scav')];
   },
 };
 

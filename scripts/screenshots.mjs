@@ -56,6 +56,12 @@ const seed = () => window.__t2m.store.update((s) => {
 });
 const link = (id) => (arg) => window.__t2m.store.update((s) => { s.uplink.active = arg; if (arg) { s.uplink.lastId = arg; s.uplink.connections = 1; } });
 
+// Mod0005: a link needs an in-range Neural Terminal. goNode teleports the player like a move (drops out-of-range links).
+const goNode = (p, node, area = 'market_spine') => p.evaluate(async ([n, a]) => {
+  const { enforceRange } = await import('./js/core/uplink.js');
+  window.__t2m.store.update((s) => { s.player = { area: a, node: n }; enforceRange(s); });
+}, [node, area]);
+
 const browser = await chromium.launch();
 try {
   // ---- Mobile basics: navigation across all five tabs + SYS, status bar, pause ----
@@ -109,7 +115,7 @@ try {
     });
     check((await m.textContent('#hud-clock')).trim() === 'HALT', 'status bar shows HALT when hidden');
     const saved = await m.evaluate(() => localStorage.getItem('t2m.save'));
-    check(!!saved && JSON.parse(saved).format === 't2m-save' && JSON.parse(saved).schema === 4, 'schema-4 save exists in localStorage after hide');
+    check(!!saved && JSON.parse(saved).format === 't2m-save' && JSON.parse(saved).schema === 5, 'schema-5 save exists in localStorage after hide');
     const p1 = await m.evaluate(() => window.__t2m.store.get().time.playTimeMs);
     await m.waitForTimeout(500);
     check(p1 === (await m.evaluate(() => window.__t2m.store.get().time.playTimeMs)), 'play time frozen while hidden');
@@ -136,13 +142,14 @@ try {
       if (name !== 'map') {
         const small = await p.evaluate(() => [...document.querySelectorAll('button, a.nav__item, .hud__sys, .chip, a.btn')]
           .filter((e) => e.offsetParent && !e.closest('.sheet')).map((e) => { const r = e.getBoundingClientRect(); return `${e.textContent.trim().slice(0, 16)} ${Math.round(r.width)}x${Math.round(r.height)}`; })
-          .filter((t) => { const [w, h] = t.split(' ').pop().split('x').map(Number); return w < 43.5 || h < 43.5; }));
+          .filter((t) => { const [w, h] = t.split(' ').pop().split('x').map(Number); return w < 43.5 || (h < 43.5 && !t.startsWith('SYS ')); })); // SYS: 28px bar item, 44px hit area via ::after (Mod0005)
         check(small.length === 0, `${tag} ${name}: touch targets >= 44px${small.length ? ' (' + small.join(', ') + ')' : ''}`);
       }
       void full;
     };
     for (const id of ['stat', 'inv', 'data', 'map']) { await open(p, id); await shot(id); }
     await open(p, 'radio'); await shot('radio-directory');
+    await goNode(p, 'nt_magpie');
     await p.locator('[data-connect="scavenge_zone"]').tap();
     await p.waitForSelector('#handshake');
     await p.waitForTimeout(500);
@@ -151,6 +158,7 @@ try {
     await p.waitForSelector('[data-dest="scavenge"]');
     await shot('radio-scavenge');
     await p.locator('#btn-switch').tap();
+    await goNode(p, 'nt_kestrel');
     await p.locator('[data-connect="shop_network"]').tap();
     await p.locator('#hs-skip').tap();
     await p.waitForSelector('[data-dest="shop"]');
@@ -178,7 +186,8 @@ try {
     // touch targets >= 44px for tabs and SYS
     for (const sel of ['.nav__item', '.hud__sys']) for (const el of await p.locator(sel).all()) {
       const bb = await el.boundingBox();
-      if (bb && (bb.height < 43.5 || bb.width < 43.5)) check(false, `${tag} ${sel} touch target too small (${bb.width}x${bb.height})`);
+      // Mod0005: SYS sits inside the 28px bar; its hit area is extended to 44px by a ::after outset
+      if (bb && (bb.width < 43.5 || bb.height < (sel === ".hud__sys" ? 26.5 : 43.5))) check(false, `${tag} ${sel} touch target too small (${bb.width}x${bb.height})`);
     }
     await c.close();
   }
@@ -212,7 +221,7 @@ try {
     await p.waitForTimeout(300);
     check((await zoom()) < z1, '- button zooms out');
     // dismiss the info card (it overlays the lower map), then pinch with two CDP touch points
-    await p.getByRole('button', { name: /deselect/i }).first().tap();
+    // (Mod0005: the location strip is one line; no card to dismiss)
     await p.getByRole('button', { name: /recenter/i }).first().tap();
     await p.waitForTimeout(300);
     const cdp = await c.newCDPSession(p);
@@ -243,14 +252,18 @@ try {
       await p.waitForTimeout(500);
     }
     check((await p.locator('.mapview').getAttribute('data-selected')) === 'pump_works', 'PW-12 can be selected');
-    check(await p.getByRole('button', { name: /establish uplink/i }).first().isDisabled(), 'ESTABLISH UPLINK disabled for a locked location');
+    check(((await p.locator('.mapstrip').textContent()) || '').includes('LOCKED') && (await p.locator('.mapstrip button').count()) === 0, 'locked location: strip shows LOCKED and no button');
     // establish uplink on SN-01
     const sn2 = await centre('shop_network');
     await p.touchscreen.tap(sn2.x, sn2.y);
     await p.waitForTimeout(300);
-    await p.getByRole('button', { name: /establish uplink/i }).first().tap();
+    // Mod0005: with no Neural Terminal in range the request is refused (toast, no navigation)
+    check(((await p.locator('.mapstrip').textContent()) || '').includes('NT-0417') && (await p.locator('.mapstrip button[aria-label="Locate NT-0417"]').count()) === 1 && (await p.locator('.mapstrip button').count()) === 1, 'location strip: no terminal in range -> single Locate NT-0417 button');
+    await goNode(p, 'nt_kestrel');
+    await p.waitForTimeout(300);
+    await p.locator('.mapstrip button[aria-label="Link SN-01"]').tap();
     await p.waitForSelector('#handshake');
-    check((await hash(p)) === '#/radio', 'ESTABLISH UPLINK navigates to RADIO and starts the handshake');
+    check((await hash(p)) === '#/radio', 'strip LINK SN-01 navigates to RADIO and starts the handshake');
     await p.locator('#hs-skip').tap();
     await p.waitForSelector('[data-dest="shop"]');
     check((await st(p)).uplink.active === 'shop_network', 'map uplink request connected SN-01');
@@ -270,8 +283,9 @@ try {
     await open(p, 'inv');
     check((await p.locator('#stash-list').count()) === 0, 'INV empty at start');
     await open(p, 'radio');
-    check((await p.locator('[data-connect="pump_works"]').isDisabled()) && (await p.locator('[data-connect]').count()) === 3, 'RADIO directory lists 3 networks; PW-12 disabled');
+    check((await p.locator('[data-connect="pump_works"]').isDisabled()) && (await p.locator('[data-net]').count()) === 3 && (await p.locator('[data-locate]').count()) === 2, 'RADIO directory lists 3 networks; PW-12 disabled; SN-01/SZ-03 offer LOCATE out of range');
     check((await p.locator('[data-net="signal_spire"]').count()) === 0, 'undiscovered locations are not in the directory');
+    await goNode(p, 'nt_magpie');
     await p.locator('[data-connect="scavenge_zone"]').tap();
     await p.waitForSelector('#handshake');
     check((await p.textContent('#hud-link')).includes('SZ-03'), 'status bar shows the handshake target');
@@ -279,7 +293,7 @@ try {
     await p.waitForSelector('[data-dest="scavenge"]');
     let s = await st(p);
     check(s.uplink.active === 'scavenge_zone' && s.uplink.connections === 1, 'connected to SZ-03 (handshake skipped)');
-    check((await p.textContent('#hud-link')).includes('LINK: SZ-03'), 'status bar shows LINK: SZ-03');
+    check((await p.textContent('#hud-link')).includes('LINK: NT-0522›SZ-03'), 'status bar shows LINK: NT-0522›SZ-03');
     await p.locator('[data-run="quick"]').tap();
     s = await st(p);
     check(!!s.scavenge.active && s.scavenge.active.runId === 'quick', 'Quick Sweep dispatched');
@@ -305,7 +319,8 @@ try {
 
     // switch to SN-01, list an item
     await open(p, 'radio');
-    await p.locator('#btn-switch').tap();
+    await goNode(p, 'nt_kestrel'); // walking to the Kestrel terminal drops the Magpie link
+    await p.waitForSelector('#directory');
     await p.locator('[data-connect="shop_network"]').tap();
     await p.locator('#hs-skip').tap();
     await p.waitForSelector('[data-dest="shop"]');
@@ -399,7 +414,7 @@ try {
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /export save/i }).tap()]);
     const dlPath = await dl.path();
     const exported = JSON.parse(await readFile(dlPath, 'utf8'));
-    check(exported.schema === 4 && !!exported.state.codex && !!exported.state.uplink && !!exported.state.player, 'exported save is schema 4 with codex + uplink + player');
+    check(exported.schema === 5 && !!exported.state.codex && !!exported.state.uplink && !!exported.state.player, 'exported save is schema 5 with codex + uplink + player');
     const sold = (await st(p)).stats.itemsSold;
     await p.getByRole('button', { name: /reset save/i }).tap();
     await p.getByRole('button', { name: /confirm reset/i }).tap();
@@ -427,13 +442,13 @@ try {
     check(s.economy.credits === v2.economy.credits || s.economy.credits >= 0, 'v2 fixture loads');
     check(!!s.codex && !!s.uplink && !!s.world && Object.keys(s.codex.items).length > 0, 'v2 fixture migrated through to the current schema (codex seeded)');
     check(s.shop.shelves.length === v2.shop.shelves.length && s.upgrades.shelf === v2.upgrades.shelf, 'v2 listings and upgrades preserved');
-    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v4'))) === raw, 'raw pre-migration save kept under .pre-v4');
+    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v5'))) === raw, 'raw pre-migration save kept under .pre-v5');
     check(s.player && s.player.area === 'macro' && s.player.node === 'ms1_gw', 'v2 fixture gets the default player location');
     await c.close();
   }
 
 
-  // ---- 0.3.0 save (real v3 export) migrates to schema 4 ----
+  // ---- 0.3.0 save (real v3 export) migrates to schema 5 ----
   await nonFatal('v3 fixture migration', async () => {
     const c = await browser.newContext(LAND);
     const p = await c.newPage();
@@ -446,7 +461,7 @@ try {
     const s = await st(p);
     check(s.player.area === 'macro' && s.player.node === 'ms1_gw', 'v3 fixture: default player location added');
     check(JSON.stringify(s.shop.shelves) === JSON.stringify(v3.shop.shelves) && s.upgrades.shelf === v3.upgrades.shelf && s.uplink.connections === v3.uplink.connections, 'v3 fixture: listings, upgrades and uplink preserved');
-    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v4'))) === raw, 'v3 fixture: raw save kept under .pre-v4');
+    check((await p.evaluate(() => localStorage.getItem('t2m.save.pre-v5'))) === raw, 'v3 fixture: raw save kept under .pre-v5');
     await c.close();
   });
 
@@ -528,14 +543,16 @@ try {
     check(sl.id === 'ms1_ge', `tapping an access marker selects it (${sl.kind}/${sl.id})`);
     const accessText = (await p.locator('.mapview').textContent()) || '';
     check(accessText.includes('MS1-GE') && accessText.includes('MS-1'), 'access confirmation shows MS1-GE → MS-1');
-    check(await p.getByRole('button', { name: /^enter$/i }).first().isEnabled(), 'ENTER is enabled for MS1-GE');
+    check(await p.getByRole('button', { name: /^enter ms-1$/i }).first().isEnabled(), 'ENTER is enabled for MS1-GE');
     await p.screenshot({ path: `${OUT}/mod4-4-access-confirm.png` });
-    // CANCEL clears, re-select, ENTER
-    await p.getByRole('button', { name: /^cancel$/i }).first().tap();
+    // (Mod0005: no CANCEL/✕) tapping empty map clears, re-select, ENTER
+    const stg = await p.locator('.mapview__map').boundingBox();
+    await p.touchscreen.tap(stg.x + 18, stg.y + stg.height * 0.5);
     await p.waitForTimeout(250);
+    check((await sel()).id === '', 'tapping empty map dismisses the access strip');
     await p.touchscreen.tap(ap.x, ap.y);
     await p.waitForTimeout(300);
-    await p.getByRole('button', { name: /^enter$/i }).first().tap();
+    await p.getByRole('button', { name: /^enter ms-1$/i }).first().tap();
     await p.waitForTimeout(260);
     await p.screenshot({ path: `${OUT}/mod4-5-transition.png` });
     await p.waitForSelector('[data-interior]', { timeout: 5000 });
@@ -545,7 +562,8 @@ try {
     check(s.player.area === 'market_spine' && s.player.node === 'g_e', 'player is inside MS-1 at the east gate');
     check(await p.locator('[data-interior]').first().isVisible(), 'interior view visible');
     check(near(await xy(), { x: 42, y: 12 }), 'player marker at MS1-GE macro position (42,12)');
-    const closeCard = async () => { const b = p.locator('.mapcard__close').first(); if (await b.isVisible().catch(() => false)) { await b.tap(); await p.waitForTimeout(250); } };
+    const closeCard = async () => { // Mod0005: no ✕ — tapping the empty plan dismisses the docked card
+      if (await p.locator('.mapview__compact').isVisible().catch(() => false)) { const g = await p.locator('.mapview__map').boundingBox(); await p.touchscreen.tap(g.x + g.width * 0.55, g.y + 12); await p.waitForTimeout(350); } };
     check(((await p.locator('.mapview').textContent()) || '').includes('MS-1'), 'interior header names MS-1');
     check(!(await overflowed(p)), 'interior: no horizontal overflow');
     check((await p.locator('[data-facility]').count()) === 5 && (await p.locator('[data-gate]').count()) === 4, 'interior shows 5 facilities and 4 gates');
@@ -567,24 +585,24 @@ try {
     check(near(await xy(), { x: 22 + 22 / 4, y: 9 + 5 / 4 }), 'player marker macro coords consistent (27.5,10.25)');
     check((await p.getByText(/you are here/i).count()) >= 1, 'card shows YOU ARE HERE');
     // other facility interactions render
-    for (const [id, text] of [['st_01', /OPEN INV/], ['rc_01', /SCRAP ALL JUNK/], ['sm_01', /OFFLINE/], ['sc_01', /UPLINK SZ-03/]]) {
+    for (const [id, text] of [['st_01', /OPEN INV/], ['rc_01', /SCRAP ALL JUNK/], ['sm_01', /OFFLINE/], ['sc_01', /LOCATE NT-0522/]]) {
       await closeCard(); // the compact card overlays the right half of the interior in landscape
       const q = await pointOn(`[data-facility="${id}"]`, 0.5);
       await p.touchscreen.tap(q.x, q.y);
       await p.waitForTimeout(300);
       check((await p.locator(`[data-facility-card="${id}"]`).count()) === 1 && text.test((await p.locator(`[data-facility-card="${id}"]`).textContent()) || ''), `${id}: facility card content (${text})`);
     }
-    // facility action: UPLINK SN-01 navigates to RADIO
+    // facility action: LINK SN-01 (player stands in the Kestrel room) navigates to RADIO
     await closeCard();
     const sp = await pointOn('[data-facility="sh_01"]', 0.5);
     await p.touchscreen.tap(sp.x, sp.y);
     await p.waitForTimeout(300);
-    await p.getByRole('button', { name: /uplink sn-01/i }).first().tap();
+    await p.getByRole('button', { name: /^link sn-01/i }).first().tap();
     await p.waitForSelector('#handshake');
-    check((await hash(p)) === '#/radio', 'UPLINK SN-01 from SH-01 navigates to RADIO and starts the handshake');
+    check((await hash(p)) === '#/radio', 'LINK SN-01 from SH-01 navigates to RADIO and starts the handshake');
     await p.locator('#hs-skip').tap();
     await p.waitForSelector('[data-dest="shop"]');
-    check((await st(p)).uplink.active === 'shop_network', 'UPLINK SN-01 connected the Shop Network');
+    check((await st(p)).uplink.active === 'shop_network', 'LINK SN-01 connected the Shop Network');
     // RC-01 scraps junk via the existing action
     await p.evaluate(() => window.__t2m.store.update((x) => { x.inventory.stacks = [{ itemId: 'rebar_hook', qty: 3 }, { itemId: 'servo_motor', qty: 1 }]; }));
     const cr0 = (await st(p)).economy.credits;
@@ -616,7 +634,7 @@ try {
     const ap2 = await pointOn('[data-access="ms1_gs"]', 0.5);
     await p.touchscreen.tap(ap2.x, ap2.y);
     await p.waitForTimeout(300);
-    await p.getByRole('button', { name: /^enter$/i }).first().tap();
+    await p.getByRole('button', { name: /^enter ms-1$/i }).first().tap();
     await p.waitForSelector('[data-interior]', { timeout: 5000 });
     await p.waitForTimeout(400);
     await p.getByRole('button', { name: /megastructure/i }).first().tap();
@@ -708,11 +726,13 @@ try {
     await d.click('.nav [data-view="radio"]');
     await d.waitForTimeout(300);
     await d.screenshot({ path: `${OUT}/desktop-radio-directory.png` });
+    await goNode(d, 'nt_magpie');
     await d.locator('[data-connect="scavenge_zone"]').click();
     await d.locator('#hs-skip').click();
     await d.waitForSelector('[data-dest="scavenge"]');
     await d.screenshot({ path: `${OUT}/desktop-radio-scavenge.png` });
-    await d.locator('#btn-switch').click();
+    await goNode(d, 'nt_kestrel');
+    await d.waitForSelector('#directory');
     await d.locator('[data-connect="shop_network"]').click();
     await d.locator('#hs-skip').click();
     await d.waitForSelector('[data-dest="shop"]');
@@ -733,8 +753,409 @@ try {
     await dctx.close();
   }
   // ---- MOD0005-A (map instrument & layout checks) ----
+  {
+    const fresh = () => window.__t2m.store.update((s) => { s.customers.nextArrivalMs = 1e9; });
+    const rectOf = (p, selector) => p.locator(selector).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    const hitCenter = (p, selector) => p.locator(`${selector} .map__hit`).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const overlap = (a, b, shrink = 0) => a.x + shrink < b.x + b.w && b.x + shrink < a.x + a.w && a.y + shrink < b.y + b.h && b.y + shrink < a.y + a.h;
+    const zoomPct = (p) => p.evaluate(() => parseFloat(document.querySelector('.map__hud-zoom').textContent.replace(/[^0-9.]/g, '')));
+    const zoomTo = async (p, pct) => {
+      const st0 = await rectOf(p, '.mapview__map');
+      await p.mouse.move(st0.x + st0.w * 0.45, st0.y + st0.h * 0.55);
+      let gain = 1; // wheel -> zoom gain differs between emulated devices: calibrate on the fly
+      for (let i = 0; i < 8; i++) {
+        const cur = await zoomPct(p);
+        if (Math.abs(cur - pct) / pct < 0.02) break;
+        const dy = -Math.log(pct / cur) / (0.0015 * gain);
+        await p.mouse.wheel(0, dy);
+        await p.waitForTimeout(160);
+        const nxt = await zoomPct(p);
+        if (nxt === cur) break; // clamped at the limit
+        const g = Math.log(nxt / cur) / (-dy * 0.0015);
+        if (g > 0.05 && g < 5) gain = g;
+      }
+      return zoomPct(p);
+    };
+    // visible text labels (screen-space) with their measured boxes
+    const labelBoxes = (p) => p.evaluate(() => [...document.querySelectorAll('.map__label, .map__mlabel, .map__access-label, .map__player-label, .map__ruler, .map__hud, .int__label, .int__gate-label, .int__code')]
+      .filter((e) => e.getAttribute('visibility') !== 'hidden' && e.textContent.trim() && e.getClientRects().length && getComputedStyle(e).display !== 'none' && !e.closest('[style*="display: none"]'))
+      .map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent.trim(), cls: e.getAttribute('class'), x: r.x, y: r.y, w: r.width, h: r.height, fs: getComputedStyle(e).fontSize }; })
+      .filter((b) => b.w > 0));
+    const noOverlap = (boxes) => { const bad = []; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (overlap(boxes[i], boxes[j], 2)) bad.push(`${boxes[i].t}~${boxes[j].t}`); return bad; };
+
+    // ---- manifest: fullscreen PWA ----
+    await nonFatal('mod0005-A manifest', async () => {
+      const m = await (await fetch(BASE + 'manifest.webmanifest')).json();
+      check(m.display === 'fullscreen' && JSON.stringify(m.display_override) === JSON.stringify(['fullscreen', 'standalone']), 'manifest: display fullscreen + display_override [fullscreen, standalone]');
+    });
+
+    // ---- 915x412 landscape phone: chrome, controls, labels, strip ----
+    await nonFatal('mod0005-A macro 915x412', async () => {
+      const c = await browser.newContext({ ...LAND });
+      const p = await c.newPage();
+      watch(p, 'mod0005-a');
+      await p.goto(BASE + '#/map');
+      await p.waitForSelector('[data-region]');
+      await p.evaluate(fresh);
+      await p.waitForTimeout(600);
+      const hb = await rectOf(p, '.hud'), nb = await rectOf(p, '.nav');
+      check(hb.h <= 28.5, `915x412: status bar <= 28px (${Math.round(hb.h)}px)`);
+      check(nb.w <= 60.5 && nb.w >= 40, `915x412: rail <= 60px (${Math.round(nb.w)}px)`);
+      const items = await p.locator('.nav__item').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), e.querySelector('.nav__code').textContent, getComputedStyle(e.querySelector('.nav__label')).display]; }));
+      check(items.every((i) => i[1] >= 43.5 && i[0] >= 43.5), `915x412: rail items >= 44px (${items.map((i) => i[0] + 'x' + i[1]).join(' ')})`);
+      check(items.map((i) => i[2]).join(',') === 'STAT,INV,DATA,MAP,RAD' && items.every((i) => i[3] === 'none'), `915x412: rail shows short codes (${items.map((i) => i[2]).join(',')})`);
+      const sys = await rectOf(p, '.hud__sys');
+      check(sys.y >= hb.y - 0.5 && sys.y + sys.h <= hb.y + hb.h + 0.5, 'SYS sits inside the status bar (no overhang)');
+      // SYS hit area is >= 44px tall: tapping just below the bar still opens it
+      await p.touchscreen.tap(sys.x + sys.w / 2, hb.y + hb.h + 6);
+      await p.waitForTimeout(250);
+      check((await hash(p)) === '#/sys', 'SYS hit area extends to 44px (tap below the bar opens #/sys)');
+      await open(p, 'map');
+      await p.waitForSelector('[data-region]');
+      await p.waitForTimeout(500);
+      // controls: visual <= 32px, hit >= 44px, compact column at the right edge
+      const ctl = await p.locator('.map__controls .map__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(), v = e.querySelector('.map__btn-vis').getBoundingClientRect(); return { hw: r.width, hh: r.height, vw: v.width, vh: v.height, x: r.x, aria: e.getAttribute('aria-label') }; }));
+      check(ctl.length === 4 && ctl.every((b) => b.vw <= 32.5 && b.vh <= 32.5 && b.hw >= 43.5 && b.hh >= 43.5), `controls: visual <= 32px, hit >= 44px (${ctl.map((b) => `${Math.round(b.vw)}/${Math.round(b.hw)}`).join(' ')})`);
+      check(ctl.map((b) => b.aria).join(',') === 'Zoom in,Zoom out,Recenter,Legend' && (await p.getByRole('button', { name: 'Legend' }).count()) === 1, 'controls: KEY is a symbol with aria-label Legend');
+      const stage = await rectOf(p, '.mapview__map');
+      check(ctl.every((b) => Math.abs(b.x - ctl[0].x) < 1) && ctl[0].x + 44 >= stage.x + stage.w - 2, 'controls: one compact column at the right edge');
+      const hudFs = await p.locator('.map__hud').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+      const hudRect = await rectOf(p, '.map__hud');
+      check(hudFs <= 10 && hudRect.h <= 22, `HUD chip is small (font ${hudFs}px, ${Math.round(hudRect.h)}px tall)`);
+      // home fills the stage
+      const floor = await rectOf(p, '.map__floor');
+      check(floor.w >= stage.w - 60 && floor.h >= stage.h * 0.9, `macro home fills the stage (${Math.round(floor.w)}x${Math.round(floor.h)} of ${Math.round(stage.w)}x${Math.round(stage.h)})`);
+      check(!(await overflowed(p)), '915x412 macro: no horizontal overflow');
+      check(noOverlap(await labelBoxes(p)).length === 0, `macro home: no visible labels overlap (${noOverlap(await labelBoxes(p)).slice(0, 3).join(', ')})`);
+      await p.screenshot({ path: `${OUT}/mod5-a1-macro-home.png` });
+
+      // constant label size at every zoom + declutter at every zoom
+      const sizes = {};
+      for (const target of [25, 50, 100, 368, 800]) {
+        const got = await zoomTo(p, target);
+        check(Math.abs(got - target) / target < 0.05 || (target === 25 && got === 25), `zoom reached ${target}% (HUD ${got}%)`);
+        const boxes = await labelBoxes(p);
+        for (const b of boxes) { const k = b.cls; (sizes[k] ||= new Set()).add(`${b.fs}|${Math.round(b.h * 10) / 10}`); }
+        const bad = noOverlap(boxes);
+        check(bad.length === 0, `zoom ${target}%: no visible labels overlap (${boxes.length} shown${bad.length ? '; ' + bad.slice(0, 3).join(', ') : ''})`);
+        check(boxes.length >= 1, `zoom ${target}%: at least one label remains`);
+        if (target === 368) await p.screenshot({ path: `${OUT}/mod5-a3-macro-368.png` });
+        if (target === 25) await p.screenshot({ path: `${OUT}/mod5-a4-macro-25.png` });
+      }
+      for (const [cls, set] of Object.entries(sizes)) check(set.size === 1, `label size constant across 25/50/100/368/800% for .${cls} (${[...set].join(' / ')})`);
+      check(Object.keys(sizes).length >= 4, `label classes measured: ${Object.keys(sizes).join(',')}`);
+      await p.getByRole('button', { name: /recenter/i }).tap();
+      await p.waitForTimeout(300);
+
+      // access strip
+      const gs = await hitCenter(p, '[data-access="ms1_gs"]');
+      await p.touchscreen.tap(gs.x, gs.y);
+      await p.waitForTimeout(350);
+      const sb = await rectOf(p, '.mapstrip');
+      const st2 = await rectOf(p, '.mapview__map');
+      check(await p.locator('.mapstrip').isVisible() && sb.h >= 40 && sb.h <= 48, `access strip is a thin strip (${Math.round(sb.h)}px)`);
+      check(sb.w >= st2.w - 2 && Math.abs(sb.y + sb.h - (st2.y + st2.h)) < 2, 'access strip spans the stage along the bottom');
+      const stripText = ((await p.locator('.mapstrip').textContent()) || '').trim();
+      check(/MS1-GS/.test(stripText) && /MS-1/.test(stripText) && /◆5/.test(stripText), `access strip text: ${stripText}`);
+      check((await p.locator('.mapstrip button').count()) === 1 && (await p.locator('.mapstrip [aria-label="Enter MS-1"][data-enter="ms1_gs"]').count()) === 1, 'access strip has exactly one ENTER button (Enter MS-1)');
+      const root = ((await p.locator('.mapview').textContent()) || '');
+      check(!/cancel/i.test(root) && (await p.locator('.mapstrip .mapcard__close, .mapstrip [aria-label="Close"]').count()) === 0 && !stripText.includes('✕'), 'access strip has no ✕ and no CANCEL');
+      check((await rectOf(p, '.mapstrip__go')).h >= 40 && (await rectOf(p, '.mapstrip__go')).w >= 43.5, 'ENTER button is a >= 44px-wide touch target');
+      await p.screenshot({ path: `${OUT}/mod5-a2-access-strip.png` });
+      // location strip: SN-01 (no terminal in range -> Locate)
+      const sn = await hitCenter(p, '[data-loc="shop_network"]');
+      await p.touchscreen.tap(sn.x, sn.y);
+      await p.waitForTimeout(300);
+      const lt = ((await p.locator('.mapstrip').textContent()) || '');
+      check(/SN-01/.test(lt) && /NT-0417/.test(lt) && (await p.locator('.mapstrip button').count()) === 1 && (await p.locator('.mapstrip button[aria-label="Locate NT-0417"]').count()) === 1 && (await p.locator('.mapview__card').count()) === 0, `location strip (${lt.trim()})`);
+      await p.locator('.mapstrip button').tap();
+      await p.waitForSelector('[data-interior]', { timeout: 5000 });
+      check((await hash(p)) === '#/map/market_spine/nt_kestrel' && (await p.locator('[data-interior]').getAttribute('data-selected-id')) === 'nt_kestrel', 'Locate opens the interior with NT-0417 selected');
+      await p.goto(BASE + '#/map');
+      await p.waitForSelector('[data-region]');
+      await p.waitForTimeout(500);
+      const gs3 = await hitCenter(p, '[data-access="ms1_gs"]');
+      await p.touchscreen.tap(gs3.x, gs3.y);
+      await p.waitForTimeout(300);
+      // other target replaces; empty map dismisses
+      const corr = await p.locator('[data-corridor="freight_main"]').first().evaluate((el) => { const m = el.getScreenCTM(), a = el.points.getItem(0), b = el.points.getItem(2); const f = 0.8; const pt = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; return { x: m.a * pt.x + m.c * pt.y + m.e, y: m.b * pt.x + m.d * pt.y + m.f }; });
+      await p.touchscreen.tap(corr.x, corr.y);
+      await p.waitForTimeout(300);
+      check(/CD-/.test((await p.locator('.mapstrip').textContent()) || '') && (await p.locator('.mapstrip button').count()) === 0, 'corridor selection uses the same strip (no button)');
+      await p.touchscreen.tap(st2.x + 18, st2.y + st2.h * 0.5);
+      await p.waitForTimeout(300);
+      check(await p.locator('.mapstrip').isHidden(), 'tapping empty map dismisses the strip');
+      // enter still transitions into the interior
+      const gs2 = await hitCenter(p, '[data-access="ms1_gs"]');
+      await p.touchscreen.tap(gs2.x, gs2.y);
+      await p.waitForTimeout(300);
+      await p.locator('.mapstrip__go').tap();
+      await p.waitForSelector('[data-interior]', { timeout: 5000 });
+      await p.waitForTimeout(500);
+      check((await hash(p)) === '#/map/market_spine' && (await st(p)).player.node === 'g_s', 'strip ENTER transitions into the interior');
+
+      // interior: plan fills the stage, labels, compact bar
+      const stg = await rectOf(p, '.mapview__map');
+      const sil = await rectOf(p, '.int__sil');
+      check(sil.w >= stg.w * 0.8, `interior plan fills the stage (${Math.round(sil.w)} of ${Math.round(stg.w)}px = ${Math.round(100 * sil.w / stg.w)}%)`);
+      const back = await rectOf(p, '.int__back');
+      check(back.w >= 43.5 && back.h >= 43.5 && (await p.locator('.int__back').getAttribute('aria-label')) === 'Back to megastructure', `interior back button is a 44px symbol (${Math.round(back.w)}x${Math.round(back.h)})`);
+      const strip = await p.locator('.int__strip').evaluate((e) => ({ t: e.textContent, trunc: e.scrollWidth > e.clientWidth + 1 }));
+      check(!strip.trunc && /^MS-1 · YOU MS1-GS$/.test(strip.t), `interior strip is short and untruncated (${strip.t})`);
+      const ib = await labelBoxes(p);
+      check(noOverlap(ib).length === 0, `interior: no visible labels overlap (${ib.length} shown${noOverlap(ib).length ? '; ' + noOverlap(ib).slice(0, 4).join(', ') : ''})`);
+      const ctls = await p.locator('.map__controls .map__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+      check(ctls.every((b) => b.w >= 43.5 && b.h >= 43.5), 'interior controls: hit >= 44px');
+      check((await p.locator('[data-terminal]').count()) === 3 && (await p.locator('[data-terminal="nt_kestrel"] .int__tabbr').textContent()) === 'NT', 'interior shows 3 Neural Terminals with the NT glyph');
+      const tcode = await p.locator('[data-terminal="nt_kestrel"] .int__code').textContent();
+      check(tcode === 'NT-0417', `terminal label is its code (${tcode})`);
+      await p.screenshot({ path: `${OUT}/mod5-a5-interior.png` });
+
+      // card docking: never over the controls or the YOU marker
+      await p.evaluate(() => window.__t2m.store.update((s) => { s.player = { area: 'market_spine', node: 'sh_01' }; }));
+      await p.waitForTimeout(200);
+      const fp = await hitCenter(p, '[data-facility="sh_01"]');
+      await p.touchscreen.tap(fp.x, fp.y);
+      await p.waitForTimeout(600);
+      const card = await rectOf(p, '.mapview__compact');
+      const stg2 = await rectOf(p, '.mapview__map');
+      const cb = await p.locator('.map__controls .map__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+      const you = await rectOf(p, '[data-player] .map__player-glyph');
+      check(card.w <= stg2.w * 0.305 && card.w > 100, `facility card <= 30% of the stage width (${Math.round(100 * card.w / stg2.w)}%)`);
+      check((await p.locator('.mapview__compact .mapcard__close').count()) === 0, 'interior card has no ✕');
+      check(!(await p.locator('.mapview__compact .mapcard__desc').isVisible().catch(() => false)), 'landscape phone: long description hidden in the card');
+      check(cb.every((b) => !overlap(card, b)), 'card does not overlap the map controls');
+      check(!overlap(card, you), 'card does not overlap the YOU marker');
+      const pr = await rectOf(p, '.int__sil');
+      check(pr.x + pr.w <= card.x + 1, `plan docks beside the card (plan right ${Math.round(pr.x + pr.w)} <= card left ${Math.round(card.x)})`);
+      const ib2 = await labelBoxes(p);
+      check(noOverlap(ib2).length === 0, `interior (card open): no visible labels overlap${noOverlap(ib2).length ? ' ' + noOverlap(ib2).slice(0, 3).join(', ') : ''}`);
+      await p.screenshot({ path: `${OUT}/mod5-a6-interior-card.png` });
+
+      // terminals: selectable, panel opens; the YOU marker renders on a terminal node
+      const tp = await hitCenter(p, '[data-terminal="nt_kestrel"]');
+      await p.touchscreen.tap(tp.x, tp.y);
+      await p.waitForTimeout(600);
+      check((await p.locator('[data-interior]').getAttribute('data-selected-kind')) === 'terminal' && (await p.locator('[data-interior]').getAttribute('data-selected-id')) === 'nt_kestrel', 'tapping a terminal selects it');
+      check((await p.locator('[data-terminal-panel="nt_kestrel"]').count()) === 1, 'terminal selection opens the terminal panel host');
+      const card2 = await rectOf(p, '.mapview__compact');
+      check(card2.w <= stg2.w * 0.345 && cb.every((b) => !overlap(card2, b)), 'terminal panel card <= 34% wide and clear of the controls');
+      await p.evaluate(() => window.__t2m.store.update((s) => { s.player = { area: 'market_spine', node: 'nt_kestrel' }; }));
+      await p.waitForTimeout(300);
+      const yo = await rectOf(p, '[data-player] .map__player-glyph');
+      const tr = await rectOf(p, '[data-terminal="nt_kestrel"] .int__tshape');
+      check(yo.w > 0 && Math.hypot(yo.x + yo.w / 2 - (tr.x + tr.w / 2), yo.y + yo.h / 2 - (tr.y + tr.h / 2)) < 40, 'YOU marker renders at the terminal node');
+      check(!overlap(await rectOf(p, '.mapview__compact'), yo), 'terminal panel does not cover the YOU marker');
+      check((await p.locator('.int__strip').textContent()) === 'MS-1 · YOU NT-0417', 'interior strip names the terminal node');
+      // route with a node opens the interior with it selected
+      await p.goto(BASE + '#/map/market_spine/nt_magpie');
+      await p.reload();
+      await p.waitForSelector('[data-interior]');
+      await p.waitForTimeout(700);
+      check((await p.locator('[data-interior]').getAttribute('data-selected-id')) === 'nt_magpie' && (await p.locator('[data-terminal-panel="nt_magpie"]').count()) === 1, 'route #/map/market_spine/nt_magpie opens the interior with the terminal selected');
+      await p.goto(BASE + '#/map/market_spine/sc_01');
+      await p.reload();
+      await p.waitForSelector('[data-interior]');
+      await p.waitForTimeout(600);
+      check((await p.locator('[data-interior]').getAttribute('data-selected-id')) === 'sc_01', 'route #/map/market_spine/<facility> pre-selects the facility');
+      await c.close();
+    });
+
+    // ---- 800x360 interior ----
+    await nonFatal('mod0005-A 800x360', async () => {
+      const c = await browser.newContext(LAND_SMALL);
+      const p = await c.newPage();
+      watch(p, 'mod0005-a-small');
+      await p.goto(BASE);
+      await p.waitForSelector('.nav__item');
+      await p.evaluate(() => window.__t2m.store.update((s) => { s.player = { area: 'market_spine', node: 'rc_01' }; s.customers.nextArrivalMs = 1e9; }));
+      await p.goto(BASE + '#/map/market_spine');
+      await p.waitForSelector('[data-interior]');
+      await p.waitForTimeout(600);
+      const hb = await rectOf(p, '.hud'), nb = await rectOf(p, '.nav');
+      check(hb.h <= 28.5 && nb.w <= 60.5, `800x360: status bar ${Math.round(hb.h)}px, rail ${Math.round(nb.w)}px`);
+      const stg = await rectOf(p, '.mapview__map'), sil = await rectOf(p, '.int__sil');
+      check(sil.w >= stg.w * 0.8, `800x360 interior plan fills the stage (${Math.round(100 * sil.w / stg.w)}%)`);
+      const strip = await p.locator('.int__strip').evaluate((e) => ({ t: e.textContent, trunc: e.scrollWidth > e.clientWidth + 1 }));
+      check(!strip.trunc && strip.t === 'MS-1 · YOU RC-01', `800x360: interior strip untruncated (${strip.t})`);
+      check(noOverlap(await labelBoxes(p)).length === 0, '800x360 interior: no visible labels overlap');
+      check(!(await overflowed(p)), '800x360 interior: no horizontal overflow');
+      await p.screenshot({ path: `${OUT}/mod5-a7-800x360-interior.png` });
+      // card at 800x360 stays clear of controls and YOU
+      const fp = await hitCenter(p, '[data-facility="rc_01"]');
+      await p.touchscreen.tap(fp.x, fp.y);
+      await p.waitForTimeout(600);
+      const card = await rectOf(p, '.mapview__compact'), you = await rectOf(p, '[data-player] .map__player-glyph');
+      const cb = await p.locator('.map__controls .map__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+      check(cb.every((b) => !overlap(card, b)) && !overlap(card, you) && card.w <= stg.w * 0.345, '800x360: card clear of controls + YOU, <= 34% wide');
+      await c.close();
+    });
+
+    // ---- desktop 1280x800: unchanged layout, no overflow ----
+    await nonFatal('mod0005-A desktop', async () => {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const d = await c.newPage();
+      watch(d, 'mod0005-a-desktop');
+      await d.goto(BASE + '#/map');
+      await d.waitForSelector('[data-region]');
+      await d.evaluate(fresh);
+      await d.waitForTimeout(600);
+      const nb = await rectOf(d, '.nav'), hb = await rectOf(d, '.hud');
+      check(nb.w > 150 && hb.h > 40, `desktop keeps sidebar (${Math.round(nb.w)}px) and the full status bar (${Math.round(hb.h)}px)`);
+      check((await d.locator('.nav__label').first().isVisible()) && !(await d.locator('.nav__code').first().isVisible()), 'desktop sidebar shows full labels');
+      check(!(await overflowed(d)), 'desktop macro: no horizontal overflow');
+      check(noOverlap(await labelBoxes(d)).length === 0, 'desktop macro: no visible labels overlap');
+      await d.screenshot({ path: `${OUT}/mod5-a8-desktop.png` });
+      await d.evaluate(() => window.__t2m.store.update((x) => { x.player = { area: 'market_spine', node: 'sh_01' }; }));
+      await d.goto(BASE + '#/map/market_spine');
+      await d.waitForSelector('[data-interior]');
+      await d.waitForTimeout(600);
+      check(!(await overflowed(d)), 'desktop interior: no horizontal overflow');
+      check(noOverlap(await labelBoxes(d)).length === 0, 'desktop interior: no visible labels overlap');
+      await c.close();
+    });
+  }
   // ---- /MOD0005-A ----
   // ---- MOD0005-B (physical uplink checks) ----
+  await nonFatal('mod5-b physical uplink', async () => {
+    const c = await browser.newContext(LAND);
+    const p = await c.newPage();
+    watch(p, 'mod5b');
+    await p.goto(BASE);
+    await p.waitForSelector('.nav__item');
+    await p.evaluate(() => window.__t2m.store.update((s) => { s.customers.nextArrivalMs = 1e9; }));
+    // a real move (drops out-of-range links, reports linkLost -> toast), same path the MOVE button uses
+    const mv = (node) => p.evaluate(async (n) => { const { moveTo } = await import('./js/core/movement.js'); return window.__t2m.act(moveTo, { node: n }); }, node);
+    const panelSel = (id) => `[data-termpanel="${id}"]`;
+    const status = (id) => p.locator(`${panelSel(id)} [data-term-status]`).getAttribute('data-term-status');
+    const gotoTerminal = async (id) => { await p.goto(BASE + `#/map/market_spine/${id}`); await p.waitForSelector(panelSel(id)); await p.waitForTimeout(350); };
+    const linkVia = async (id, chan) => {
+      await p.locator(`${panelSel(id)} [data-term-link="${chan}"]`).tap();
+      await p.waitForSelector(`${panelSel(id)} .termhs`);
+      await p.locator(`${panelSel(id)} [data-term-skip="${chan}"]`).tap();
+      await p.waitForSelector(`${panelSel(id)} [data-term-open="${chan}"]`);
+    };
+    await goNode(p, 'g_w');
+
+    // proximity: panel away from the terminal -> OUT OF RANGE + MOVE; MOVE -> IN RANGE
+    await gotoTerminal('nt_kestrel');
+    check((await status('nt_kestrel')) === 'out_of_range' && (await p.locator(`${panelSel('nt_kestrel')} [data-term-move]`).count()) === 1 && (await p.locator(`${panelSel('nt_kestrel')} [data-term-link]`).count()) === 0, 'terminal panel away from NT-0417: OUT OF RANGE with MOVE, no LINK');
+    check(((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('NT-0417 · KESTREL'), 'terminal panel shows NT-0417 · KESTREL');
+    check(await p.locator(`${panelSel('nt_kestrel')} svg.termglyph`).count() === 1, 'terminal panel has the inline logo glyph');
+    await p.screenshot({ path: `${OUT}/mod5-b1-terminal-out-of-range.png` });
+    {
+      const pb = await p.locator(panelSel('nt_kestrel')).boundingBox();
+      const vp = p.viewportSize();
+      check(pb.width <= vp.width * 0.4, `terminal panel is compact (${Math.round(pb.width)}px of ${vp.width})`);
+      const small = await p.locator(`${panelSel('nt_kestrel')} button`).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), r.width, r.height]; }).filter((x) => x[1] < 43.5 || x[2] < 43.5));
+      check(small.length === 0, `terminal panel buttons >= 44px${small.length ? ' ' + JSON.stringify(small) : ''}`);
+    }
+    await p.locator(`${panelSel('nt_kestrel')} [data-term-move]`).tap();
+    await p.waitForTimeout(300);
+    check((await st(p)).player.node === 'nt_kestrel' && (await status('nt_kestrel')) === 'in_range', 'MOVE walks to the terminal: IN RANGE');
+    check(await p.locator(`${panelSel('nt_kestrel')} [data-term-link="sn"]`).isVisible(), 'IN RANGE shows the LINK button for SN-01');
+    await p.screenshot({ path: `${OUT}/mod5-b2-terminal-in-range.png` });
+
+    // link through the panel: inline handshake -> LINK ESTABLISHED -> OPEN -> RADIO shop body
+    await p.locator(`${panelSel('nt_kestrel')} [data-term-link="sn"]`).tap();
+    await p.waitForSelector(`${panelSel('nt_kestrel')} .termhs`);
+    check((await st(p)).uplink.terminal === null, 'inline handshake runs before the link opens');
+    await p.locator(`${panelSel('nt_kestrel')} [data-term-skip="sn"]`).tap();
+    await p.waitForSelector(`${panelSel('nt_kestrel')} [data-term-open="sn"]`);
+    let s = await st(p);
+    check(s.uplink.terminal === 'nt_kestrel' && s.uplink.channel === 'sn' && s.uplink.active === 'shop_network', 'LINK opened NT-0417 > SN-01');
+    check(((await p.locator(panelSel('nt_kestrel')).textContent()) || '').includes('LINK ESTABLISHED') && (await status('nt_kestrel')) === 'linked', 'panel shows LINK ESTABLISHED / LINKED');
+    check((await p.textContent('#hud-link')).includes('LINK: NT-0417›SN-01'), 'HUD shows LINK: NT-0417›SN-01');
+    await p.screenshot({ path: `${OUT}/mod5-b3-link-established.png` });
+    await p.locator(`${panelSel('nt_kestrel')} [data-term-open="sn"]`).tap();
+    await p.waitForSelector('[data-dest="shop"]');
+    check((await hash(p)) === '#/radio' && (await p.locator('.dest-bar[data-terminal="nt_kestrel"]').count()) === 1, 'OPEN goes to RADIO with the terminal header');
+    check(((await p.locator('.dest-bar').textContent()) || '').includes('NT-0417') && ((await p.locator('.dest-bar').textContent()) || '').includes('LINKED'), 'RADIO header shows terminal code and LINKED');
+    await p.screenshot({ path: `${OUT}/mod5-b4-radio-shop.png` });
+
+    // walking away drops the link + toast
+    await mv('sc_01');
+    await p.waitForTimeout(200);
+    check((await st(p)).uplink.terminal === null && (await p.locator('.toast').allTextContents()).join(' ').includes('Uplink lost — out of range'), 'moving away drops the link and toasts "Uplink lost — out of range"');
+    check((await p.textContent('#hud-link')).includes('LINK: NONE'), 'HUD back to LINK: NONE');
+    check((await p.locator('#directory').count()) === 1, 'RADIO falls back to the directory');
+
+    // Magpie: scavenge body works
+    await gotoTerminal('nt_magpie');
+    check((await status('nt_magpie')) === 'in_range', 'standing in the Magpie bay: NT-0522 IN RANGE (same room)');
+    await linkVia('nt_magpie', 'sz');
+    await p.locator(`${panelSel('nt_magpie')} [data-term-open="sz"]`).tap();
+    await p.waitForSelector('[data-dest="scavenge"]');
+    await p.locator('[data-run="quick"]').tap();
+    check(!!(await st(p)).scavenge.active, 'NT-0522 > SZ-03: scavenge body works (Quick Sweep dispatched)');
+
+    // Cinder: local channel -> placeholder interface
+    await mv('sm_01');
+    await gotoTerminal('nt_cinder');
+    await linkVia('nt_cinder', 'fc');
+    s = await st(p);
+    check(s.uplink.terminal === 'nt_cinder' && s.uplink.channel === 'fc' && s.uplink.active === null, 'NT-0630 > FC-01 is a local channel (active stays null)');
+    await p.locator(`${panelSel('nt_cinder')} [data-term-open="fc"]`).tap();
+    await p.waitForSelector('[data-dest="placeholder"]');
+    const ph = (await p.locator('[data-dest="placeholder"]').textContent()) || '';
+    check(ph.includes('INTERFACE NOT INSTALLED') && ph.includes('FC-01') && ph.includes('NT-0630'), 'FC-01 shows the INTERFACE NOT INSTALLED placeholder');
+    check((await p.textContent('#hud-link')).includes('LINK: NT-0630›FC-01'), 'HUD shows LINK: NT-0630›FC-01');
+    await p.screenshot({ path: `${OUT}/mod5-b5-radio-placeholder.png` });
+    await p.locator('#btn-disconnect').tap();
+    await p.waitForSelector('#directory');
+
+    // RADIO directory out of range: CONNECT disabled/absent, LOCATE present and navigates
+    await goNode(p, 'g_w');
+    await p.waitForTimeout(300);
+    check((await p.locator('[data-connect="shop_network"]:not([disabled])').count()) === 0 && (await p.locator('[data-locate="nt_kestrel"]').isVisible()), 'out of range: no enabled CONNECT, LOCATE NT-0417 offered');
+    check(((await p.locator('[data-locate="nt_kestrel"]').textContent()) || '').toUpperCase().includes('LOCATE NT-0417'), 'LOCATE button reads LOCATE NT-0417');
+    await p.screenshot({ path: `${OUT}/mod5-b6-radio-locate.png` });
+    await p.locator('[data-locate="nt_kestrel"]').tap();
+    await p.waitForSelector(panelSel('nt_kestrel'));
+    check((await hash(p)) === '#/map/market_spine/nt_kestrel', 'LOCATE opens the interior with the terminal selected');
+    // ctx.uplink.request without a terminal in range
+    const refused = await p.evaluate(() => window.__t2m.store.get().uplink.terminal);
+    check(refused === null, 'no link was opened by LOCATE');
+
+    // reload keeps the link while still in range; moving away afterwards drops it
+    await mv('nt_kestrel');
+    await p.evaluate(async () => { const { connect } = await import('./js/core/uplink.js'); window.__t2m.act(connect, { terminalId: 'nt_kestrel', channelId: 'sn' }); });
+    await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });
+    await p.reload();
+    await p.waitForSelector('.nav__item');
+    s = await st(p);
+    check(s.uplink.terminal === 'nt_kestrel' && s.uplink.active === 'shop_network' && (await p.textContent('#hud-link')).includes('NT-0417›SN-01'), 'reload keeps the link while the player is still in range');
+    await mv('g_w');
+    check((await st(p)).uplink.terminal === null, 'after reload, leaving the room still drops the link');
+
+    // offline: terminal panel still works from the cached shell
+    await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true));
+    await p.waitForTimeout(1500);
+    await goNode(p, 'sh_01');
+    await c.setOffline(true);
+    await p.goto(BASE + '#/map/market_spine/nt_kestrel').catch(() => {});
+    await p.reload().catch(() => {});
+    await p.waitForSelector(panelSel('nt_kestrel'), { timeout: 8000 });
+    check((await status('nt_kestrel')) === 'in_range', 'terminal panel works offline (service worker shell)');
+    await c.setOffline(false);
+    await c.close();
+  });
+
+  await nonFatal('mod5-b desktop radio linked', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const d = await c.newPage();
+    watch(d, 'mod5b-desktop');
+    await d.goto(BASE);
+    await d.waitForSelector('.nav__item');
+    await goNode(d, 'nt_kestrel');
+    await d.evaluate(async () => { const { connect } = await import('./js/core/uplink.js'); window.__t2m.act(connect, { terminalId: 'nt_kestrel', channelId: 'sn' }); });
+    await d.click('.nav [data-view="radio"]');
+    await d.waitForSelector('[data-dest="shop"]');
+    await d.waitForTimeout(300);
+    check(!(await overflowed(d)), 'desktop RADIO linked: no horizontal overflow');
+    await d.screenshot({ path: `${OUT}/mod5-b7-desktop-radio-linked.png` });
+    await c.close();
+  });
   // ---- /MOD0005-B ----
 } finally {
   await browser.close();

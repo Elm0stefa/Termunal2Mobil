@@ -4,6 +4,9 @@ import { easeInOut, lerpView } from './viewport.js';
 // Screen px kept clear around a Spine rect, used by BOTH the macro zoom-to-sector and the interior fit so the
 // silhouette sits at the same screen position before and after the crossfade.
 export const SPINE_FIT_PAD = 64;
+// Insets used by BOTH the macro zoom-to-Spine and the interior home view (so the silhouettes line up across the
+// crossfade). The right inset keeps the control column clear; the plan fills the rest of the stage.
+export const SPINE_INSETS = { l: 10, r: 56, t: 10, b: 10 };
 export const ZOOM_MS = 450;
 export const FADE_MS = 150;
 

@@ -13,7 +13,9 @@ import { formatCredits } from './ui/format.js';
 import { toast } from './ui/toast.js';
 import { loadPrefs, applyPrefs } from './ui/prefs.js';
 import { createHandshake } from './ui/uplink/handshake.js';
-import { connect, locationStatus, activeLocation } from './core/uplink.js';
+import { connect, locationStatus, linkInfo } from './core/uplink.js';
+import { routeTo, inRange } from './core/terminals.js';
+import { terminalById, channelOf } from './data/terminals.js';
 import { locationById } from './data/locations.js';
 import stat from './ui/views/stat.js';
 import inv from './ui/views/inv.js';
@@ -65,9 +67,10 @@ const ctx = {
     let res = { ok: false, error: 'No result' };
     store.update((s) => { res = fn(s, args, { rng: createRng(s.rng) }); });
     if (!res.ok) toast(res.error || 'Not possible', 'warn');
+    else if (res.linkLost) toast('Uplink lost — out of range', 'warn');
     return res;
   },
-  // Uplink UI entry point: used by RADIO and the MAP info panel. Opens RADIO and runs the handshake.
+  // Uplink UI entry points (physical: a link needs an in-range Neural Terminal). Open RADIO and run the handshake.
   uplink: {
     request(id) {
       const st = locationStatus(store.get(), id);
@@ -76,9 +79,21 @@ const ctx = {
         toast((l && l.requires && l.requires.note) || 'No uplink route.', 'warn');
         return false;
       }
+      const route = routeTo(store.get(), id);
+      if (!route) { toast('No Neural Terminal in range', 'warn'); return false; }
       if (location.hash !== '#/radio') location.hash = '#/radio';
       if (st === 'connected') return true;
-      return handshake.start(id, (lid) => ctx.act(connect, { id: lid }));
+      return handshake.startLink(route.terminal, route.channel, () => ctx.act(connect, { id }));
+    },
+    requestTerminal(terminalId, channelId) {
+      const t = terminalById(terminalId);
+      const c = t && (channelId ? channelOf(t, channelId) : t.channels[0]);
+      if (!c) { toast('No such terminal channel', 'warn'); return false; }
+      if (!inRange(store.get(), t.id)) { toast(`${t.code} out of range`, 'warn'); return false; }
+      if (location.hash !== '#/radio') location.hash = '#/radio';
+      const u = store.get().uplink;
+      if (u.terminal === t.id && u.channel === c.id) return true;
+      return handshake.startLink(t, c, () => ctx.act(connect, { terminalId: t.id, channelId: c.id }));
     },
     isBusy: () => handshake.isBusy(),
   },
@@ -91,7 +106,9 @@ const linkInd = h('span', { class: 'hud__link', id: 'hud-link' });
 const sysBtn = h('a', { class: 'hud__sys', href: '#/sys', 'data-view': 'sys', 'aria-label': 'System menu' }, 'SYS');
 const main = h('main', { class: 'main', id: 'main' });
 const badge = h('span', { class: 'nav__badge', id: 'radio-badge', hidden: true, 'aria-label': 'Pending offers' });
-const link = (v) => h('a', { class: 'nav__item', href: `#/${v.id}`, 'data-view': v.id }, h('span', { class: 'nav__icon', 'aria-hidden': 'true' }, v.icon), h('span', { class: 'nav__label' }, v.label), v.id === 'radio' ? badge : null);
+// Rail items: icon + full label (desktop sidebar / bottom tabs) or a tiny 3-4 letter code (compact landscape rail, CSS-switched).
+const shortLabel = (t) => (t.length > 4 ? t.slice(0, 3) : t);
+const link = (v) => h('a', { class: 'nav__item', href: `#/${v.id}`, 'data-view': v.id, 'aria-label': v.label }, h('span', { class: 'nav__icon', 'aria-hidden': 'true' }, v.icon), h('span', { class: 'nav__label' }, v.label), h('span', { class: 'nav__code', 'aria-hidden': 'true' }, shortLabel(v.label)), v.id === 'radio' ? badge : null);
 const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, tabs.map(link));
 const hud = h('header', { class: 'hud' }, h('div', { class: 'hud__left' }, h('span', { class: 'hud__mark' }, 'T2M-OS'), linkInd), h('div', { class: 'hud__right' }, credits, clockInd, sysBtn));
 const app = document.getElementById('app');
@@ -111,6 +128,14 @@ document.body.append(h('div', { class: 'rotate', id: 'rotate', role: 'alert' },
       const p = standalone && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape');
       if (p && p.catch) p.catch(() => {});
     } catch { /* unsupported */ }
+    // Installed app: also hide the Android system bars (fullscreen). Never in a browser tab; errors swallowed.
+    try {
+      const el = document.documentElement;
+      if (standalone && !document.fullscreenElement && el.requestFullscreen) {
+        const p = el.requestFullscreen({ navigationUI: 'hide' });
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch { /* unsupported */ }
   };
   window.addEventListener('pointerdown', tryLock, true);
 }
@@ -129,13 +154,13 @@ function renderHud() {
   clockInd.textContent = running ? 'RUN' : 'HALT';
   clockInd.classList.toggle('is-running', running);
   clockInd.dataset.state = running ? 'running' : 'paused';
-  const loc = activeLocation(s);
-  const busy = handshake.busyId();
-  const bl = busy ? locationById(busy) : null;
-  linkInd.replaceChildren(h('span', { class: 'dot', 'aria-hidden': 'true' }), bl ? `LINK: ${bl.code}…` : `LINK: ${loc ? loc.code : 'NONE'}`);
-  linkInd.classList.toggle('is-linked', !!loc && !busy);
+  const li = linkInfo(s);
+  const loc = li && li.location;
+  const busy = handshake.busyLabel();
+  linkInd.replaceChildren(h('span', { class: 'dot', 'aria-hidden': 'true' }), busy ? `LINK: ${busy}…` : `LINK: ${li ? `${li.terminal.code}›${li.channel.code}` : 'NONE'}`);
+  linkInd.classList.toggle('is-linked', !!li && !busy);
   linkInd.classList.toggle('is-busy', !!busy);
-  linkInd.dataset.link = loc ? loc.id : '';
+  linkInd.dataset.link = li ? (loc ? loc.id : li.channel.id) : '';
   const viewingShop = route === 'radio' && s.uplink.active === 'shop_network';
   badge.hidden = !(s.customers.offers.length > 0 && !viewingShop);
 }

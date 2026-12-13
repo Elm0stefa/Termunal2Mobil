@@ -3,7 +3,7 @@ import { createEvents } from './events.js';
 import { BALANCE } from '../data/balance.js';
 import { DEFAULT_PLAYER } from './movement.js';
 
-export function createInitialState({ now = Date.now(), version = '0.4.0' } = {}) {
+export function createInitialState({ now = Date.now(), version = '0.5.0' } = {}) {
   return {
     meta: { createdAt: new Date(now).toISOString(), version },
     time: { ticks: 0, playTimeMs: 0 },

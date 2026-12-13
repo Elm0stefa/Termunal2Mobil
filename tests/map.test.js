@@ -181,3 +181,74 @@ test('picking helpers: distToPolyline and pointInRect', () => {
   assert.ok(pointInRect({ x: 1, y: 1 }, { x: 0, y: 0, w: 2, h: 2 }));
   assert.ok(!pointInRect({ x: 3, y: 1 }, { x: 0, y: 0, w: 2, h: 2 }));
 });
+
+// ---- Mod0005: min zoom, insets, label declutter ----
+import { declutter, textBox, intersects, onScreen } from '../public/js/ui/map/declutter.js';
+import { MIN_ZOOM_MACRO } from '../public/js/ui/map/viewport.js';
+
+test('macro viewport can zoom out to 25% of fit and no further', () => {
+  const v = createViewport({ worldW: GRID.w, worldH: GRID.h, screenW: 860, screenH: 384, minZoom: MIN_ZOOM_MACRO, maxZoom: 8 });
+  near(MIN_ZOOM_MACRO, 0.25);
+  v.zoomAt(0.5); near(v.state().zoom, 0.5);
+  v.zoomAt(0.0001); near(v.state().zoom, 0.25);
+  v.zoomAt(1000); near(v.state().zoom, 8);
+  // the (small) world stays reachable: it keeps overlapping the screen after a hard pan
+  v.zoomAt(0.0001); v.panBy(1e5, 1e5);
+  const tl = v.toScreen(0, 0);
+  assert.ok(tl.x < 860 && tl.y < 384);
+});
+
+test('fitRect accepts insets and centres in the remaining area', () => {
+  const v = createViewport({ worldW: 80, worldH: 28, screenW: 800, screenH: 332, minZoom: 0.25, pad: 0 });
+  const f = v.fitRect({ x: 0, y: 0, w: 80, h: 28 }, { l: 10, r: 56, t: 10, b: 10 });
+  near(f.scale, (800 - 66) / 80);                      // width-limited
+  near(f.tx, 10, 1e-6);                                 // flush with the left inset
+  near(f.ty + 14 * f.scale, 10 + (332 - 20) / 2, 1e-6); // vertically centred
+  assert.equal(v.fitRect({ x: 0, y: 0, w: 80, h: 28 }, 10).scale, v.fitRect({ x: 0, y: 0, w: 80, h: 28 }, { l: 10, r: 10, t: 10, b: 10 }).scale);
+});
+
+test('declutter: priority order wins, overlapping lower-priority labels are hidden', () => {
+  const box = (x, y, w = 40, h = 12) => ({ x, y, w, h });
+  const res = declutter([
+    { id: 'low', prio: 5, boxes: [box(10, 10)] },
+    { id: 'you', prio: 0, boxes: [box(20, 12)] },   // overlaps low
+    { id: 'far', prio: 3, boxes: [box(200, 200)] },
+    { id: 'sel', prio: 1, boxes: [box(60, 14)] },    // overlaps you? 20..60 vs 60.. -> touches only (pad 2 => hidden)
+  ]);
+  assert.equal(res.get('you'), 0);
+  assert.equal(res.get('low'), -1);
+  assert.equal(res.get('far'), 0);
+  assert.equal(res.get('sel'), -1);
+});
+
+test('declutter: alternatives fall back (name -> code -> hidden) and null boxes are skipped', () => {
+  const placed = { id: 'blocker', prio: 0, boxes: [{ x: 0, y: 0, w: 100, h: 12 }] };
+  const a = declutter([placed, { id: 's', prio: 4, boxes: [{ x: 0, y: 0, w: 90, h: 12 }, { x: 0, y: 14, w: 30, h: 12 }] }]);
+  assert.equal(a.get('s'), 1);
+  const b = declutter([placed, { id: 's', prio: 4, boxes: [{ x: 0, y: 0, w: 90, h: 12 }, { x: 0, y: 2, w: 30, h: 12 }] }]);
+  assert.equal(b.get('s'), -1);
+  const c = declutter([{ id: 's', prio: 4, boxes: [null, { x: 5, y: 5, w: 10, h: 10 }] }]);
+  assert.equal(c.get('s'), 1);
+});
+
+test('declutter: result is independent of input order for distinct priorities, stable for ties', () => {
+  const items = [
+    { id: 'a', prio: 2, boxes: [{ x: 0, y: 0, w: 30, h: 10 }] },
+    { id: 'b', prio: 2, boxes: [{ x: 5, y: 0, w: 30, h: 10 }] },
+    { id: 'c', prio: 1, boxes: [{ x: 100, y: 0, w: 30, h: 10 }] },
+  ];
+  const r1 = declutter(items), r2 = declutter([...items].reverse());
+  assert.equal(r1.get('a'), 0); assert.equal(r1.get('b'), -1); assert.equal(r1.get('c'), 0);
+  assert.equal(r2.get('c'), 0); assert.equal(r2.get('b'), 0); assert.equal(r2.get('a'), -1); // tie -> input order
+});
+
+test('declutter helpers: textBox anchors, intersects, onScreen', () => {
+  const s = textBox('ABCD', 100, 50, { fs: 10, ls: 0, adv: 0.6 });
+  near(s.w, 24); near(s.x, 100); near(s.y, 40); near(s.h, 12);
+  near(textBox('ABCD', 100, 50, { fs: 10, ls: 0, adv: 0.6, anchor: 'middle' }).x, 88);
+  near(textBox('ABCD', 100, 50, { fs: 10, ls: 0, adv: 0.6, anchor: 'end' }).x, 76);
+  assert.ok(intersects({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 }));
+  assert.ok(!intersects({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 0, w: 10, h: 10 }));
+  assert.equal(onScreen({ x: -50, y: 5, w: 10, h: 10 }, 100, 100), null);
+  assert.ok(onScreen({ x: 95, y: 5, w: 10, h: 10 }, 100, 100));
+});

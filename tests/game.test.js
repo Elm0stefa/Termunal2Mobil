@@ -265,7 +265,7 @@ test('migration v1 -> v2 produces a full v2 state', () => {
 
 test('a real v1 save string imports and loads, then runs', () => {
   const str = JSON.stringify({ format: 't2m-save', schema: 1, gameVersion: '0.1.0', savedAt: '2026-01-02T00:00:00.000Z', state: V1() });
-  const m = createSaveManager({ storage: memoryStorage({ 't2m.save': str }), schema: 4, gameVersion: '0.4.0', migrations });
+  const m = createSaveManager({ storage: memoryStorage({ 't2m.save': str }), schema: 5, gameVersion: '0.5.0', migrations });
   const loaded = m.load();
   assert.ok(loaded); assert.equal(loaded.economy.credits, 321);
   assert.equal(m.importString(str).shop.reputation, 10);
@@ -277,7 +277,7 @@ test('mid-game v2 save round-trips and the sim continues identically', () => {
   const s = fresh(77); s.shop.shelves[0] = { itemId: 'battery_cell', qty: 9, price: 15 };
   startRun(s, { runId: 'deep' });
   for (let i = 0; i < 400; i++) simulate(s, 100);
-  const m = createSaveManager({ storage: memoryStorage(), schema: 4, gameVersion: '0.4.0', migrations });
+  const m = createSaveManager({ storage: memoryStorage(), schema: 5, gameVersion: '0.5.0', migrations });
   m.save(s);
   const back = m.load();
   assert.deepEqual(back, s);
