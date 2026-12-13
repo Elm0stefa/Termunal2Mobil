@@ -1,12 +1,14 @@
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const CACHE = `t2m-shell-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/base.css', 'css/layout.css', 'css/components.css',
   'js/config.js', 'js/main.js',
   'js/core/events.js', 'js/core/state.js', 'js/core/clock.js', 'js/core/save.js', 'js/core/lifecycle.js',
-  'js/ui/dom.js', 'js/ui/router.js', 'js/ui/toast.js', 'js/ui/format.js',
-  'js/ui/views/shop.js', 'js/ui/views/inventory.js', 'js/ui/views/market.js', 'js/ui/views/stats.js', 'js/ui/views/settings.js',
+  'js/core/rng.js', 'js/core/log.js', 'js/core/inventory.js', 'js/core/shop.js', 'js/core/scavenge.js', 'js/core/customers.js', 'js/core/sim.js', 'js/core/migrations.js',
+  'js/data/items.js', 'js/data/customers.js', 'js/data/scavenge.js', 'js/data/balance.js',
+  'js/ui/dom.js', 'js/ui/router.js', 'js/ui/toast.js', 'js/ui/format.js', 'js/ui/live.js', 'js/ui/sheet.js', 'js/ui/stocksheet.js',
+  'js/ui/views/shop.js', 'js/ui/views/inventory.js', 'js/ui/views/scavenge.js', 'js/ui/views/stats.js', 'js/ui/views/settings.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

@@ -25,3 +25,4 @@
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
 }
+:root { --c-rare: #ff2e88; --c-uncommon: #19f0c3; --c-common: #d5e2ee; }

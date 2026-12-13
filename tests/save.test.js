@@ -4,7 +4,7 @@ import { createSaveManager } from '../public/js/core/save.js';
 import { createInitialState } from '../public/js/core/state.js';
 import { memoryStorage } from './helpers.js';
 
-const mgr = (storage, over = {}) => createSaveManager({ storage, key: 't2m.save', schema: 1, gameVersion: '0.1.0', ...over });
+const mgr = (storage, over = {}) => createSaveManager({ storage, key: 't2m.save', schema: 2, gameVersion: '0.2.0', ...over });
 
 test('save/load round-trip', () => {
   const st = memoryStorage(); const m = mgr(st);
@@ -12,7 +12,7 @@ test('save/load round-trip', () => {
   m.save(s);
   assert.deepEqual(m.load(), s);
   const env = JSON.parse(st.getItem('t2m.save'));
-  assert.equal(env.format, 't2m-save'); assert.equal(env.schema, 1); assert.equal(env.gameVersion, '0.1.0');
+  assert.equal(env.format, 't2m-save'); assert.equal(env.schema, 2); assert.equal(env.gameVersion, '0.2.0');
   assert.ok(!Number.isNaN(Date.parse(env.savedAt)));
 });
 
@@ -44,7 +44,7 @@ test('missing fields error', () => {
 
 test('newer schema rejected', () => {
   const m = mgr(memoryStorage());
-  assert.throws(() => m.importString(JSON.stringify({ format: 't2m-save', schema: 2, state: {} })), /newer version/);
+  assert.throws(() => m.importString(JSON.stringify({ format: 't2m-save', schema: 3, state: {} })), /newer version/);
 });
 
 test('migration path runs step by step', () => {

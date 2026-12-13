@@ -7,3 +7,5 @@ export const formatCredits = (n) => '¤ ' + Math.floor(n).toLocaleString('en-US'
 export function stamp(d = new Date()) {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 }
+export const money = (n) => '¤' + Math.floor(n).toLocaleString('en-US');
+export const seconds = (ms) => Math.max(0, Math.ceil(ms / 1000)) + 's';

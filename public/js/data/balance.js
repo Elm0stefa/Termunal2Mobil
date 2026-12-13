@@ -1,0 +1,23 @@
+// Tunables. Tweak here, then run `node scripts/balance.mjs`.
+export const BALANCE = {
+  START_CREDITS: 500,
+  START_REP: 10,
+  REP_MAX: 100,
+  START_SLOTS: 3,
+  START_CAPACITY: 20,
+  START_ARRIVAL_MS: 4000,
+  ARRIVAL_BASE_MS: 10000,
+  ARRIVAL_MIN_MS: 3000,
+  ARRIVAL_JITTER: [0.7, 1.3],
+  WILLING_JITTER: [0.85, 1.15],
+  SELLER_CHANCE: 0.15,
+  MAX_OFFERS: 2,
+  OFFER_TTL_MS: 25000,
+  OFFER_PRICE: [0.5, 0.8],
+  OFFER_RARITY_WEIGHTS: { common: 6, uncommon: 3, rare: 0.5 },
+  SCRAP_RATE: 0.4,
+  PRICE_MAX: 99999,
+  LOG_MAX: 40,
+  SHELF_UPGRADE: { base: 250, max: 5 },
+  STASH_UPGRADE: { base: 200, max: 5, add: 10 },
+};

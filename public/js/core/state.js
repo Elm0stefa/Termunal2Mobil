@@ -1,13 +1,20 @@
 // Game state + store. DOM-free. Changing the shape REQUIRES bumping SAVE_SCHEMA + a migration.
 import { createEvents } from './events.js';
+import { BALANCE } from '../data/balance.js';
 
-export function createInitialState({ now = Date.now(), version = '0.1.0' } = {}) {
+export function createInitialState({ now = Date.now(), version = '0.2.0' } = {}) {
   return {
     meta: { createdAt: new Date(now).toISOString(), version },
     time: { ticks: 0, playTimeMs: 0 },
-    economy: { credits: 500 },
-    inventory: { items: [] },
-    flags: {},
+    economy: { credits: BALANCE.START_CREDITS, lifetimeEarned: 0, lifetimeSpent: 0 },
+    inventory: { capacity: BALANCE.START_CAPACITY, stacks: [] },
+    shop: { reputation: BALANCE.START_REP, shelves: Array.from({ length: BALANCE.START_SLOTS }, () => null) },
+    scavenge: { active: null },
+    customers: { nextArrivalMs: BALANCE.START_ARRIVAL_MS, offers: [], nextOfferId: 1 },
+    upgrades: { shelf: 0, stash: 0 },
+    stats: { itemsSold: 0, customersServed: 0, customersLost: 0, itemsScavenged: 0, runsCompleted: 0, offersAccepted: 0 },
+    rng: { s: (now >>> 0) || 1 },
+    log: [],
   };
 }
 

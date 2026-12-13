@@ -12,24 +12,33 @@ An original mobile-first management/shop game with a dark minimalist cyberpunk U
 ## Module map
 - `public/index.html`, `manifest.webmanifest`, `sw.js`, `_headers`, `icons/`
 - `public/css/` tokens (variables), base, layout, components
-- `public/js/config.js` — GAME_VERSION, SAVE_SCHEMA, TICK_MS, AUTOSAVE_MS, SAVE_KEY
-- `public/js/main.js` — bootstrap (load/new game, clock, lifecycle, UI, SW registration)
-- `public/js/core/` — `events` (pub/sub), `state` (initial state + store), `clock` (fixed-step), `save` (versioned envelope, import/export, migrations), `lifecycle` (visibility glue)
-- `public/js/ui/` — `dom` (h helper), `router` (hash tabs), `toast`, `format`, `views/*` (`{id,label,icon,render(container,ctx)}`; render may return a cleanup fn)
-- `public/js/data/` — data-driven game content goes here (empty in M0)
-- `scripts/` — `serve.mjs`, `screenshots.mjs`, `make-icons.mjs`, `pw.mjs` (Playwright loader)
-- `tests/` — `node:test` unit tests for core
+- `public/js/config.js` — GAME_VERSION, SAVE_SCHEMA (2), TICK_MS, AUTOSAVE_MS, SAVE_KEY
+- `public/js/main.js` — bootstrap (load/new game, clock, lifecycle, UI, SW registration), `ctx.act(fn,args)`, `window.__t2m` debug aid (`store`, `act`, `simulate(ms)`)
+- `public/js/core/` — `events`, `state` (initial state + store), `clock` (fixed-step), `save` (versioned envelope), `lifecycle` (visibility glue), `rng` (seeded mulberry32, state in `state.rng.s`), `log`, `inventory` (stash helpers + scrap), `shop` (stock/price/unstock/upgrades/offers actions), `scavenge` (startRun + stepScavenge), `customers` (arrivals, buyer decisions, seller offers), `sim` (`simulate(state, dt)` runs the systems per tick), `migrations` (schema migrations map)
+- `public/js/data/` — `items`, `customers` (archetypes), `scavenge` (run tiers), `balance` (all tunables)
+- `public/js/ui/` — `dom` (h helper), `router` (hash tabs), `toast`, `format`, `live` (signature-based region rendering), `sheet` (bottom sheet), `stocksheet` (stock/price sheet), `views/*` (`{id,label,icon,render(container,ctx)}`; render may return a cleanup fn). Tabs: shop, inventory (Stash), scavenge, stats, settings
+- `scripts/` — `serve.mjs`, `screenshots.mjs`, `make-icons.mjs`, `pw.mjs` (Playwright loader), `balance.mjs` (headless 10-minute bot sim)
+- `tests/` — `node:test` unit tests for core (`game.test.js` covers M1 rules, migration, SHELL coverage)
+- `docs/` — `M1-SPEC.md`, `DECISIONS.md`, `TESTING.md`
+
+## State shape (schema 2)
+`meta, time{ticks,playTimeMs}, economy{credits,lifetimeEarned,lifetimeSpent}, inventory{capacity,stacks[{itemId,qty}]}, shop{reputation,shelves[null|{itemId,qty,price}]}, scavenge{active|null}, customers{nextArrivalMs,offers[],nextOfferId}, upgrades{shelf,stash}, stats{...}, rng{s}, log[]`. Migration 1->2 lives in `core/migrations.js`.
 
 ## Conventions
 - Core stays DOM-free so it runs under `node --test`.
 - Data-driven content (items, customers, ...) lives in `public/js/data/`.
-- Any change to the state shape REQUIRES: bump `SAVE_SCHEMA`, add a migration in `main.js` migrations map (`{ N: state => stateN+1 }`), and add a test.
+- Any change to the state shape REQUIRES: bump `SAVE_SCHEMA`, add a migration in `core/migrations.js` (`{ N: state => stateN+1 }`), and add a test.
+- Game rules = actions `(state,args,{rng}) -> {ok}|{ok:false,error}` (mutate only on success) and systems `(state,dt,{rng,fx})`; UI runs actions via `ctx.act`. All randomness goes through the seeded rng in state.
+- Views must not rebuild DOM per tick: use `ui/live.js` regions (signature -> rebuild, `patch` for volatile values).
+- Tunables live in `data/balance.js`; re-run `node scripts/balance.mjs` after changing economy data.
+- Every new `.js`/`.css` file under `public/` must be added to the SW `SHELL` (a test enforces it).
 - Bump the version in `config.js` and `sw.js` (VERSION) together when shipping; add new files to the SW `SHELL` list.
 
 ## Commands
 - `npm run serve` — serve `public/` on PORT (default 8080)
 - `npm test` — unit tests
-- `npm run shots` — Playwright screenshots + smoke checks (SHOTS_DIR overrides output; SKIP_SERVER=1 to use a running server); exits non-zero on console errors
+- `node scripts/balance.mjs [seed] [runs]` — headless balance sim
+- `npm run shots` — Playwright screenshots + smoke checks + interactive gameplay flow (SHOTS_DIR overrides output; SKIP_SERVER=1 to use a running server); exits non-zero on console errors
 - `npm run icons` — regenerate PNG icons from SVGs
 
 ## Deployment
@@ -44,4 +53,5 @@ The clock pauses when the page is hidden (visibilitychange/pagehide/freeze) and 
 
 ## Milestones
 - M0 Foundation & playable shell: deployed and verified live; awaiting user phone test
-- M1 Gameplay: not started — requires user approval
+- M1 The Shop Comes Alive: deployed and verified live (v0.2.0); awaiting user phone test
+- M2: not started — requires user approval

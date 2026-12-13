@@ -2,6 +2,9 @@ import { GAME_VERSION, SAVE_SCHEMA, TICK_MS, AUTOSAVE_MS, SAVE_KEY } from './con
 import { createEvents } from './core/events.js';
 import { createInitialState, createStore } from './core/state.js';
 import { createClock } from './core/clock.js';
+import { createRng } from './core/rng.js';
+import { simulate } from './core/sim.js';
+import { migrations } from './core/migrations.js';
 import { createSaveManager } from './core/save.js';
 import { wireLifecycle } from './core/lifecycle.js';
 import { h } from './ui/dom.js';
@@ -10,13 +13,12 @@ import { formatCredits } from './ui/format.js';
 import { toast } from './ui/toast.js';
 import shop from './ui/views/shop.js';
 import inventory from './ui/views/inventory.js';
-import market from './ui/views/market.js';
+import scavenge from './ui/views/scavenge.js';
 import stats from './ui/views/stats.js';
 import settings from './ui/views/settings.js';
 
-const views = [shop, inventory, market, stats, settings];
+const views = [shop, inventory, scavenge, stats, settings];
 const events = createEvents();
-const migrations = {}; // { 1: (state) => stateForSchema2, ... }
 const saves = createSaveManager({ storage: window.localStorage, key: SAVE_KEY, schema: SAVE_SCHEMA, gameVersion: GAME_VERSION, migrations });
 
 const loaded = saves.load();
@@ -28,8 +30,18 @@ const clock = createClock({
   now: () => performance.now(),
   scheduler: (cb) => requestAnimationFrame(cb),
   cancel: (id) => cancelAnimationFrame(id),
-  onTick: (ms) => store.update((s) => { s.time.ticks += 1; s.time.playTimeMs += ms; }),
+  onTick: (ms) => runSteps(1, ms),
 });
+
+// Advance the simulation by n fixed steps inside one store update. Surfaces effects as toasts.
+function runSteps(n, ms = TICK_MS) {
+  store.update((s) => {
+    const rng = createRng(s.rng);
+    for (let i = 0; i < n; i++) {
+      for (const fx of simulate(s, ms, { rng })) toast(fx.text, fx.kind || 'info');
+    }
+  });
+}
 
 let swRegPromise = null;
 const ctx = {
@@ -40,6 +52,13 @@ const ctx = {
     saves.save(store.get());
   },
   swReg: () => swRegPromise,
+  // Run an action (state, args, {rng}) -> {ok, error?}; toasts errors. Returns the result.
+  act(fn, args) {
+    let res = { ok: false, error: 'No result' };
+    store.update((s) => { res = fn(s, args, { rng: createRng(s.rng) }); });
+    if (!res.ok) toast(res.error || 'Not possible', 'warn');
+    return res;
+  },
 };
 
 // Shell
@@ -53,8 +72,14 @@ app.append(
   h('header', { class: 'hud' }, h('h1', { class: 'hud__title' }, 'TERMINAL 2 MOBIL'), h('div', { class: 'hud__right' }, credits, clockInd)),
   nav, main);
 
+let lastCredits = store.get().economy.credits;
 function renderHud() {
-  credits.textContent = formatCredits(store.get().economy.credits);
+  const c = store.get().economy.credits;
+  credits.textContent = formatCredits(c);
+  if (c !== lastCredits) {
+    lastCredits = c;
+    credits.classList.remove('pulse'); void credits.offsetWidth; credits.classList.add('pulse');
+  }
   const running = clock.isRunning();
   clockInd.textContent = running ? 'RUNNING' : 'PAUSED';
   clockInd.classList.toggle('is-running', running);
@@ -79,4 +104,5 @@ if (loaded === null && localStorage.getItem(SAVE_KEY + '.corrupt')) toast('Save 
 if ('serviceWorker' in navigator) {
   swRegPromise = navigator.serviceWorker.register('./sw.js').catch(() => null);
 }
-window.__t2m = { store, clock }; // debugging aid
+// Debugging / test aid. simulate(ms) steps the game forward without waiting in real time.
+window.__t2m = { store, clock, act: (fn, args) => ctx.act(fn, args), simulate: (ms) => runSteps(Math.round(ms / TICK_MS)) };
